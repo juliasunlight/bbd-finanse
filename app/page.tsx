@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { LotekFigure } from '@/components/Lotek';
+import { submitRequest } from '@/lib/access';
 
 const RED = '#991B1B';
 
@@ -40,10 +41,86 @@ const BENEFITS = [
 ];
 
 const STEPS = [
-  { n: '1', t: 'Załóż konto', d: 'Wystarczy e-mail i hasło.' },
-  { n: '2', t: 'Wpisz bilans otwarcia', d: 'Stan konta, formę opodatkowania i rozliczenie VAT.' },
-  { n: '3', t: 'Dodaj umowy i koszty', d: 'Raty, podatki i saldo policzą się same.' },
+  { n: '1', t: 'Wyślij wniosek', d: 'Krótki formularz na dole strony.' },
+  { n: '2', t: 'Faktura i kod dostępu', d: 'Po opłaceniu faktury wysyłamy kod na e-mail.' },
+  { n: '3', t: 'Załóż konto i wpisz kod', d: 'Potem bilans otwarcia, umowy i koszty. Raty, podatki i saldo policzą się same.' },
 ];
+
+const ACCESS_STEPS = [
+  'Wypełnij formularz: kim jesteś i jaką firmę prowadzisz.',
+  'Odezwiemy się, odpowiemy na pytania i wystawimy fakturę na Twoją firmę.',
+  'Po opłaceniu faktury wyślemy Ci kod dostępu na podany e-mail.',
+  'Zakładasz konto, wpisujesz kod i zaczynasz. Jacek pokaże Ci, jak korzystać z platformy.',
+];
+
+const field = 'w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#991B1B] focus:ring-2 focus:ring-[#991B1B]/15';
+
+function RequestForm() {
+  const empty = { name: '', company: '', nip: '', email: '', phone: '', message: '', source: '', consent: false };
+  const [f, setF] = useState(empty);
+  const [state, setState] = useState('idle'); // idle | busy | done | error
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+
+  async function submit(e) {
+    e.preventDefault();
+    setState('busy');
+    try {
+      await submitRequest(f);
+      setState('done');
+      setF(empty);
+    } catch {
+      setState('error');
+    }
+  }
+
+  if (state === 'done') {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-sm text-emerald-900">
+        <div className="text-base font-bold">Dziękujemy, wniosek wysłany.</div>
+        <p className="mt-2">Odezwiemy się na podany e-mail albo telefon. Jeśli chcesz porozmawiać wcześniej, zadzwoń: +48 660 905 155.</p>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3">
+      <div className="grid sm:grid-cols-2 gap-3">
+        <label className="block text-xs font-semibold text-slate-600">Imię i nazwisko *
+          <input className={`${field} mt-1`} required minLength={2} maxLength={120} value={f.name} onChange={set('name')} autoComplete="name" />
+        </label>
+        <label className="block text-xs font-semibold text-slate-600">Nazwa firmy
+          <input className={`${field} mt-1`} maxLength={160} value={f.company} onChange={set('company')} autoComplete="organization" />
+        </label>
+        <label className="block text-xs font-semibold text-slate-600">NIP (do faktury)
+          <input className={`${field} mt-1`} maxLength={20} value={f.nip} onChange={set('nip')} inputMode="numeric" />
+        </label>
+        <label className="block text-xs font-semibold text-slate-600">Telefon (opcjonalnie)
+          <input className={`${field} mt-1`} maxLength={40} value={f.phone} onChange={set('phone')} autoComplete="tel" type="tel" />
+        </label>
+      </div>
+      <label className="block text-xs font-semibold text-slate-600">E-mail *
+        <input className={`${field} mt-1`} required type="email" maxLength={160} value={f.email} onChange={set('email')} autoComplete="email" />
+      </label>
+      <label className="block text-xs font-semibold text-slate-600">Skąd o nas wiesz?
+        <select className={`${field} mt-1`} value={f.source} onChange={set('source')}>
+          <option value="">Wybierz (opcjonalnie)</option>
+          {['Od Jacka osobiście', 'Facebook / Instagram', 'LinkedIn', 'Szkolenie lub webinar', 'Księgowa / biuro rachunkowe', 'Polecenie znajomego', 'Wyszukiwarka', 'Inne'].map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      </label>
+      <label className="block text-xs font-semibold text-slate-600">Wiadomość
+        <textarea className={`${field} mt-1 min-h-[96px]`} maxLength={2000} value={f.message} onChange={set('message')} placeholder="Np. jaka forma działalności, ilu klientów, czy pracujesz z zespołem" />
+      </label>
+      <label className="flex items-start gap-2 text-xs text-slate-600">
+        <input type="checkbox" required checked={f.consent} onChange={set('consent')} className="mt-0.5" />
+        <span>Wyrażam zgodę na przetwarzanie moich danych osobowych w celu odpowiedzi na wniosek i wystawienia faktury. *</span>
+      </label>
+      {state === 'error' && <p className="text-xs text-rose-700">Nie udało się wysłać wniosku. Spróbuj ponownie albo napisz na lifewithoutdrama.team@gmail.com.</p>}
+      <button className="rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:opacity-90 disabled:opacity-60 cursor-pointer" style={{ background: RED }} disabled={state === 'busy'}>
+        {state === 'busy' ? 'Wysyłanie…' : 'Wyślij wniosek'}
+      </button>
+    </form>
+  );
+}
 
 const ECOSYSTEM = [
   { name: 'Biznes bez dramatów', href: 'https://www.biznesbezdramatow.com', label: 'biznesbezdramatow.com', d: 'Diagnoza firmy, mentoring 1:1 i prezes na zastępstwo. Pomagamy właścicielowi przestać ciągnąć wszystko na sobie i przestawić firmę na system.' },
@@ -104,6 +181,7 @@ export default function Landing() {
             <a href="#korzysci" className="hover:text-slate-900">Korzyści</a>
             <a href="#tworcy" className="hover:text-slate-900">Twórcy</a>
             <a href="#ekosystem" className="hover:text-slate-900">Ekosystem</a>
+            <a href="#dostep" className="hover:text-slate-900">Dostęp</a>
           </nav>
           <Link href={appHref} className="shrink-0 rounded-xl px-4 py-2 text-sm font-bold text-white transition hover:opacity-90" style={{ background: RED }}>
             {loading ? 'Zaloguj się' : appLabel}
@@ -123,13 +201,22 @@ export default function Landing() {
               Umowy, raty, koszty, VAT, PIT i ZUS w jednym miejscu. Widzisz, ile pieniędzy będzie na koncie za miesiąc i za kwartał, zanim pojawi się problem.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={user ? '/aplikacja' : '/login?nowe=1'} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:opacity-90" style={{ background: RED }}>
-                {user ? 'Przejdź do aplikacji' : 'Załóż konto'} <ArrowRight className="w-4 h-4" />
-              </Link>
-              {!user && (
-                <Link href="/login" className="rounded-xl px-5 py-3 text-sm font-bold border border-slate-300 text-slate-800 hover:bg-slate-50">
-                  Mam już konto
+              {user ? (
+                <Link href="/aplikacja" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:opacity-90" style={{ background: RED }}>
+                  Przejdź do aplikacji <ArrowRight className="w-4 h-4" />
                 </Link>
+              ) : (
+                <>
+                  <a href="#dostep" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:opacity-90" style={{ background: RED }}>
+                    Poproś o dostęp <ArrowRight className="w-4 h-4" />
+                  </a>
+                  <Link href="/login?nowe=1" className="rounded-xl px-5 py-3 text-sm font-bold border border-slate-300 text-slate-800 hover:bg-slate-50">
+                    Mam kod dostępu
+                  </Link>
+                  <Link href="/login" className="rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 hover:text-slate-900">
+                    Zaloguj się
+                  </Link>
+                </>
               )}
             </div>
           </div>
@@ -244,6 +331,22 @@ export default function Landing() {
         </div>
       </Section>
 
+      {/* Wniosek o dostęp */}
+      <Section id="dostep" eyebrow="Jak uzyskać dostęp" title="Poproś o dostęp do platformy" className="bg-slate-50">
+        <div className="mt-8 grid md:grid-cols-[1fr_1.3fr] gap-8 items-start">
+          <ol className="space-y-4">
+            {ACCESS_STEPS.map((t, i) => (
+              <li key={t} className="flex gap-3 items-start">
+                <span className="w-8 h-8 shrink-0 rounded-full grid place-items-center text-white text-sm font-extrabold" style={{ background: RED }}>{i + 1}</span>
+                <span className="text-sm text-slate-700 pt-1.5">{t}</span>
+              </li>
+            ))}
+            <li className="text-xs text-slate-500 pt-2">Masz już kod? <Link href="/login?nowe=1" className="underline font-semibold">Załóż konto i wpisz kod</Link>.</li>
+          </ol>
+          <RequestForm />
+        </div>
+      </Section>
+
       {/* CTA + kontakt */}
       <section className="px-4 sm:px-6 py-14 text-white" style={{ background: '#1E293B' }}>
         <div className="max-w-6xl mx-auto grid md:grid-cols-2 gap-8 items-center">
@@ -251,9 +354,15 @@ export default function Landing() {
             <h2 className="text-2xl sm:text-3xl font-extrabold">Uporządkujmy Twoje finanse</h2>
             <p className="mt-3 text-slate-300">Masz pytania albo chcesz, żebyśmy spokojnie sprawdzili razem, czy platforma pasuje do Twojej firmy? Zadzwoń albo napisz.</p>
             <div className="mt-6 flex flex-wrap gap-3">
-              <Link href={user ? '/aplikacja' : '/login?nowe=1'} className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white hover:opacity-90" style={{ background: RED }}>
-                {user ? 'Przejdź do aplikacji' : 'Załóż konto'} <ArrowRight className="w-4 h-4" />
-              </Link>
+              {user ? (
+                <Link href="/aplikacja" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white hover:opacity-90" style={{ background: RED }}>
+                  Przejdź do aplikacji <ArrowRight className="w-4 h-4" />
+                </Link>
+              ) : (
+                <a href="#dostep" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white hover:opacity-90" style={{ background: RED }}>
+                  Poproś o dostęp <ArrowRight className="w-4 h-4" />
+                </a>
+              )}
             </div>
           </div>
           <div className="space-y-3 text-sm">
@@ -265,7 +374,7 @@ export default function Landing() {
 
       <footer className="px-4 sm:px-6 py-6 text-xs text-slate-500 border-t border-slate-200">
         <div className="max-w-6xl mx-auto flex flex-wrap justify-between gap-3">
-          <span>© {new Date().getFullYear()} Jacek Szela · Biznes bez dramatów · Ekosystem Życie bez dramatów</span>
+          <span>© {new Date().getFullYear()} Jacek Szela · Biznes bez dramatów · Ekosystem Życie bez dramatów<br />Wyliczenia podatków i składek mają charakter orientacyjny i nie zastępują księgowej.</span>
           <span className="flex gap-4">
             <a href="https://www.biznesbezdramatow.com" target="_blank" rel="noopener noreferrer" className="hover:text-slate-800">Biznes bez dramatów</a>
             <a href="https://www.meskatwierdza.online" target="_blank" rel="noopener noreferrer" className="hover:text-slate-800">Męska Twierdza</a>

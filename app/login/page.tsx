@@ -118,6 +118,9 @@ export default function Login() {
         )}
         {mode === 'register' && (
           <p className="mt-3 text-[11px] text-slate-500 text-center">
+            Po założeniu konta wpiszesz kod dostępu i nazwę firmy. Nie masz kodu?{' '}
+            <a href="/#dostep" className="underline font-semibold">Wyślij wniosek</a>.
+            <br />
             Jeśli ktoś zaprosił Cię do swojej firmy, załóż konto na ten sam e-mail, a dołączysz automatycznie.
           </p>
         )}

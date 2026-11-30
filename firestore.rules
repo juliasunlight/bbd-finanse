@@ -8,6 +8,77 @@ service cloud.firestore {
     function myEmail() { return request.auth.token.email.lower(); }
     function isMember(data) { return signedIn() && request.auth.uid in data.members; }
 
+    // Administratorzy platformy (ta sama lista co ADMIN_EMAILS w lib/access.ts).
+    // Wymagamy potwierdzonego e-maila, żeby nikt nie podszył się pod adres administratora.
+    function isAdmin() {
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() in ['lifewithoutdrama.team@gmail.com'];
+    }
+
+    function codePath(c) { return /databases/$(database)/documents/kody/$(c); }
+    function accessKeys() { return ['accessUntil', 'accessCode', 'accessPlan', 'seats']; }
+    // Limit osób w firmie z tarifu (brak pola = bez limitu).
+    function withinSeats(data) { return data.members.size() + data.invites.size() <= data.get('seats', 1000); }
+    // Dane firmy można zmieniać tylko, gdy dostęp jest aktywny (brak daty = bez limitu).
+    function accessActive(data) { return data.get('accessUntil', null) == null || data.accessUntil > request.time; }
+
+    // Nowa firma: kod musi istnieć; jednorazowy kod zostaje w tym samym zapisie oznaczony jako użyty przez tę osobę.
+    function validCodeOnCreate(ws) {
+      return exists(codePath(request.resource.data.accessCode))
+        && request.resource.data.accessPlan == get(codePath(request.resource.data.accessCode)).data.plan
+        && request.resource.data.seats == get(codePath(request.resource.data.accessCode)).data.seats
+        && request.resource.data.accessUntil <= request.time + duration.value(get(codePath(request.resource.data.accessCode)).data.days + 1, 'd')
+        && (get(codePath(request.resource.data.accessCode)).data.reusable == true
+            || (get(codePath(request.resource.data.accessCode)).data.used == false
+                && getAfter(codePath(request.resource.data.accessCode)).data.usedBy == request.auth.uid
+                && getAfter(codePath(request.resource.data.accessCode)).data.usedWs == ws));
+    }
+
+    // Przedłużenie: nowy jednorazowy kod, dni liczone od dziś albo od końca obecnego dostępu.
+    function validExtension(ws) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(accessKeys())
+        && get(codePath(request.resource.data.accessCode)).data.reusable != true
+        && get(codePath(request.resource.data.accessCode)).data.used == false
+        && getAfter(codePath(request.resource.data.accessCode)).data.usedBy == request.auth.uid
+        && getAfter(codePath(request.resource.data.accessCode)).data.usedWs == ws
+        && request.resource.data.accessPlan == get(codePath(request.resource.data.accessCode)).data.plan
+        && request.resource.data.seats == get(codePath(request.resource.data.accessCode)).data.seats
+        && (request.resource.data.accessUntil <= request.time + duration.value(get(codePath(request.resource.data.accessCode)).data.days + 1, 'd')
+            || request.resource.data.accessUntil <= resource.data.get('accessUntil', request.time) + duration.value(get(codePath(request.resource.data.accessCode)).data.days + 1, 'd'));
+    }
+
+    // Zgłoszenia z formularza na stronie głównej: zapisuje każdy, czyta i obsługuje administrator.
+    match /wnioski/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'company', 'nip', 'email', 'phone', 'message', 'source', 'consent', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll(['name', 'email', 'consent', 'status', 'createdAt'])
+        && request.resource.data.consent == true
+        && request.resource.data.status == 'nowy'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string && request.resource.data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') && request.resource.data.email.size() <= 160
+        && request.resource.data.get('company', '').size() <= 160
+        && request.resource.data.get('nip', '').size() <= 20
+        && request.resource.data.get('phone', '').size() <= 40
+        && request.resource.data.get('message', '').size() <= 2000
+        && request.resource.data.get('source', '').size() <= 60;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Kody dostępu: wydaje administrator; zalogowana osoba może sprawdzić konkretny kod
+    // i oznaczyć jednorazowy kod jako użyty dla swojej firmy.
+    match /kody/{code} {
+      allow get: if signedIn();
+      allow list, create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn()
+            && resource.data.reusable != true
+            && resource.data.used == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'usedBy', 'usedWs', 'usedEmail', 'usedAt'])
+            && request.resource.data.used == true
+            && request.resource.data.usedBy == request.auth.uid
+            && getAfter(/databases/$(database)/documents/workspaces/$(request.resource.data.usedWs)).data.accessCode == code);
+    }
+
     match /workspaces/{ws} {
       allow read: if isMember(resource.data)
         || (signedIn() && myEmail() in resource.data.invites);
@@ -15,15 +86,18 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.members == [request.auth.uid]
-        && request.resource.data.invites.size() == 0;
+        && request.resource.data.invites.size() == 0
+        && (isAdmin() || validCodeOnCreate(ws));
 
       // Członek: zmienia nazwę, ustawienia, zaproszenia; nie może zmienić właściciela.
       // Tylko właściciel usuwa członków.
       allow update: if isMember(resource.data)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(accessKeys())
         && request.resource.data.ownerUid == resource.data.ownerUid
         && (request.auth.uid == resource.data.ownerUid
             || request.resource.data.members.toSet().hasAll(resource.data.members.toSet()))
-        && resource.data.ownerUid in request.resource.data.members;
+        && resource.data.ownerUid in request.resource.data.members
+        && (withinSeats(request.resource.data) || request.resource.data.invites.size() <= resource.data.invites.size());
 
       // Zaproszony: dopisuje wyłącznie siebie i zdejmuje swoje zaproszenie.
       allow update: if signedIn()
@@ -32,14 +106,23 @@ service cloud.firestore {
         && request.resource.data.members.toSet().difference(resource.data.members.toSet()) == [request.auth.uid].toSet()
         && resource.data.members.toSet().difference(request.resource.data.members.toSet()).size() == 0;
 
+      // Członek przedłuża dostęp nowym kodem; administrator może poprawić wszystko.
+      allow update: if isMember(resource.data) && validExtension(ws);
+      allow update: if isAdmin();
+
       allow delete: if false;
 
+      // Po wygaśnięciu dostępu dane można nadal czytać, ale nie zmieniać.
       match /contracts/{contract} {
-        allow read, write: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data);
+        allow read: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data);
+        allow write: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data)
+          && accessActive(get(/databases/$(database)/documents/workspaces/$(ws)).data);
       }
 
       match /costs/{cost} {
-        allow read, write: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data);
+        allow read: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data);
+        allow write: if isMember(get(/databases/$(database)/documents/workspaces/$(ws)).data)
+          && accessActive(get(/databases/$(database)/documents/workspaces/$(ws)).data);
       }
     }
   }

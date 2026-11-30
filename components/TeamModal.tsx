@@ -10,6 +10,9 @@ export function TeamModal({ ws, uid, onClose }: { ws: Workspace; uid: string; on
   const [error, setError] = useState('');
   const isOwner = ws.ownerUid === uid;
   const emails = ws.memberEmails ?? {};
+  const seats = (ws as any).seats as number | undefined;
+  const used = ws.members.length + ws.invites.length;
+  const full = seats != null && used >= seats;
 
   async function invite(e: React.FormEvent) {
     e.preventDefault();
@@ -60,10 +63,19 @@ export function TeamModal({ ws, uid, onClose }: { ws: Workspace; uid: string; on
           ))}
         </ul>
 
-        <form onSubmit={invite} className="mt-4 flex gap-2">
-          <input className={inputCls} type="email" required placeholder="E-mail osoby do zaproszenia" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button className="shrink-0 rounded-xl bg-[#1E293B] text-white text-xs font-bold px-4 cursor-pointer">Zaproś</button>
-        </form>
+        {seats != null && (
+          <p className="mt-4 text-xs text-slate-500">Osoby w firmie: {used} z {seats} w Twoim pakiecie.</p>
+        )}
+        {full ? (
+          <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3">
+            Limit osób w pakiecie jest wykorzystany. Aby dodać więcej osób, napisz do nas o pakiet Online Zespół: lifewithoutdrama.team@gmail.com.
+          </p>
+        ) : (
+          <form onSubmit={invite} className="mt-4 flex gap-2">
+            <input className={inputCls} type="email" required placeholder="E-mail osoby do zaproszenia" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <button className="shrink-0 rounded-xl bg-[#1E293B] text-white text-xs font-bold px-4 cursor-pointer">Zaproś</button>
+          </form>
+        )}
         {error && <p className="mt-2 text-xs text-rose-700">{error}</p>}
         <p className="mt-3 text-[11px] text-slate-500">
           Zaproszona osoba zakłada konto na ten adres e-mail i od razu widzi wszystkie umowy firmy.

@@ -32,6 +32,7 @@ import {
   Info,
   LogOut,
   UserPlus,
+  KeyRound,
   Printer,
   Receipt
 } from 'lucide-react';
@@ -5451,7 +5452,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
   );
 }
 
-export default function App({ contracts, costs, settings, store, workspaceName, userEmail, onOpenTeam, onLogout }) {
+export default function App({ contracts, costs, settings, store, workspaceName, userEmail, onOpenTeam, onLogout, onOpenAdmin }) {
   const setContracts = (updater) => {
     const next = typeof updater === 'function' ? updater(contracts) : updater;
     const before = new Map(contracts.map((c) => [c.id, c]));
@@ -5786,6 +5787,18 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
                   Nie
                 </button>
               </div>
+            )}
+
+            {onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="px-3.5 py-2 rounded-xl bg-[#991B1B] hover:bg-[#B91C1C] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+                title="Wnioski o dostęp i kody"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span className="hidden sm:inline">Administrator</span>
+              </button>
             )}
 
             <button
