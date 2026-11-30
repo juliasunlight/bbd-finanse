@@ -5523,9 +5523,9 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
         })()}
 
         {/* PASEK ZAKŁADEK I FILTRÓW */}
-        <section className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <section className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col gap-3">
           {/* Zakładki nawigacyjne */}
-          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1 sm:gap-1.5 bg-slate-100 p-1 rounded-xl sm:self-start">
             <button
               type="button"
               onClick={() => setActiveTab('today')}
@@ -5560,7 +5560,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               }`}
             >
               <ListChecks className="w-4 h-4" />
-              <span className="sm:hidden">Umowy ({filteredContracts.length})</span><span className="hidden sm:inline">Lista umów i rozliczenia ({filteredContracts.length})</span>
+              <span className="sm:hidden">Umowy ({filteredContracts.length})</span><span className="hidden sm:inline">Umowy i rozliczenia ({filteredContracts.length})</span>
             </button>
 
             <button
@@ -5573,7 +5573,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              <span className="sm:hidden">Przepływy</span><span className="hidden sm:inline">Przepływy pieniężne i podatki</span>
+              <span className="sm:hidden">Przepływy</span><span className="hidden sm:inline">Przepływy i podatki</span>
             </button>
 
             <button
