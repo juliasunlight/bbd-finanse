@@ -104,6 +104,7 @@ export default function Aplikacja() {
         settings={(ws.settings as any) ?? DEFAULT_SETTINGS}
         store={store}
         workspaceName={ws.name}
+        workspaceId={wsId}
         userEmail={user.email}
         onOpenTeam={() => setTeamOpen(true)}
         onLogout={() => signOut(auth)}

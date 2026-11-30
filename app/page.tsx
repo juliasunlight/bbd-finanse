@@ -210,6 +210,9 @@ export default function Landing() {
                   <a href="#dostep" className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white transition hover:opacity-90" style={{ background: RED }}>
                     Poproś o dostęp <ArrowRight className="w-4 h-4" />
                   </a>
+                  <Link href="/demo" className="rounded-xl px-5 py-3 text-sm font-bold border border-slate-300 text-slate-800 hover:bg-slate-50">
+                    Zobacz demo
+                  </Link>
                   <Link href="/login?nowe=1" className="rounded-xl px-5 py-3 text-sm font-bold border border-slate-300 text-slate-800 hover:bg-slate-50">
                     Mam kod dostępu
                   </Link>

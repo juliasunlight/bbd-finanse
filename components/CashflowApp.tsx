@@ -2,6 +2,7 @@
 'use client';
 
 import { LotekFigure } from './Lotek';
+import Narzedzia from './Narzedzia';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
@@ -34,720 +35,59 @@ import {
   UserPlus,
   KeyRound,
   Printer,
-  Receipt
+  Receipt,
+  Wrench,
+  Menu,
+  BellRing
 } from 'lucide-react';
 
-// ============================================================================
-// STAŁE I DANE POCZĄTKOWE (MARKA: JACEK SZELA — BIZNES BEZ DRAMATÓW)
-// ============================================================================
+import {
+  DEFAULT_SETTINGS,
+  INITIAL_CONTRACTS,
+  STATUS_OPTIONS,
+  SUB_STATUS_OPTIONS,
+  VAT_COST_OPTIONS,
+  formatPLN,
+  parseDate,
+  toISODate,
+  addDays,
+  getNextMonth20th,
+  formatShortDate,
+  formatFullDate,
+  getMondayOfWeek,
+  calculateContractFinancials,
+  COST_CATEGORIES,
+  COST_VAT_OPTIONS,
+  calculateCostFinancials,
+  round2,
+  TAX_FORMS,
+  ZUS_SOCIAL,
+  ZUS_HEALTH,
+  isZusCategory,
+  DEFAULT_OPENING,
+  taxConfig,
+  monthKey,
+  nextMonthDay,
+  addMonthKey,
+  MONTH_NAMES_PL,
+  QUARTER_NAMES,
+  monthLabel,
+  quarterOf,
+  isPeriodEnd,
+  periodLabel,
+  incomeTaxYtd,
+  buildTaxSchedule,
+  buildCashEvents,
+  cashBefore,
+  accountsOf,
+  accountBefore,
+  balanceForecast,
+  uid,
+  addMonthsISO,
+  buildInstallments
+} from '@/lib/core';
+export { DEFAULT_SETTINGS, INITIAL_CONTRACTS, COST_CATEGORIES, TAX_FORMS, ZUS_SOCIAL, ZUS_HEALTH, DEFAULT_OPENING, taxConfig, buildTaxSchedule, buildCashEvents, cashBefore } from '@/lib/core';
 
-export const DEFAULT_SETTINGS = {
-  vatRate: 23,
-  pitRate: 12,
-  deductSubcontractor: true,
-  services: [
-    {
-      id: 'srv-mentoring',
-      name: 'Mentoring 1 na 1',
-      defaultDays: 60,
-      defaultPrice: 8000,
-      defaultSubCost: 1500
-    },
-    {
-      id: 'srv-diagnoza',
-      name: 'Diagnoza',
-      defaultDays: 10,
-      defaultPrice: 2500,
-      defaultSubCost: 600
-    },
-    {
-      id: 'srv-prezes',
-      name: 'Prezes na zastępstwo',
-      defaultDays: 90,
-      defaultPrice: 12000,
-      defaultSubCost: 3500
-    },
-    {
-      id: 'srv-twierdza',
-      name: 'Męska Twierdza',
-      defaultDays: 45,
-      defaultPrice: 5500,
-      defaultSubCost: 1200
-    }
-  ]
-};
-
-export const INITIAL_CONTRACTS = [
-  {
-    id: 'ctr-1',
-    clientName: 'Alfa Logistyka Sp. z o.o.',
-    serviceName: 'Prezes na zastępstwo',
-    status: 'W trakcie',
-    startDate: '2026-11-02',
-    endDate: '2027-01-31',
-    netValue: 12000,
-    installments: [
-      { id: 'r1', label: 'Rata 1 (40%)', amount: 5904, dueDate: '2026-11-03', paid: true },
-      { id: 'r2', label: 'Rata 2 (30%)', amount: 4428, dueDate: '2026-12-15', paid: false },
-      { id: 'r3', label: 'Rata 3 (30%)', amount: 4428, dueDate: '2027-01-28', paid: false }
-    ],
-    subcontractorName: 'Marek Zieliński (Interim COO)',
-    subCost: 3500,
-    subDueDate: '2026-12-20',
-    subStatus: 'Do zapłaty',
-    taxDueDate: '2027-02-20',
-    notes: 'Wdrożenie procesów operacyjnych i restrukturyzacja działu spedycji.'
-  },
-  {
-    id: 'ctr-2',
-    clientName: 'Anna Kowalczyk (E-commerce)',
-    serviceName: 'Mentoring 1 na 1',
-    status: 'W trakcie',
-    startDate: '2026-11-09',
-    endDate: '2027-01-08',
-    netValue: 8000,
-    installments: [
-      { id: 'r1', label: 'Rata 1 (50%)', amount: 4920, dueDate: '2026-11-10', paid: true },
-      { id: 'r2', label: 'Rata 2 (50%)', amount: 4920, dueDate: '2026-12-18', paid: false }
-    ],
-    subcontractorName: 'Katarzyna Nowak (Analityk KPI)',
-    subCost: 1500,
-    subDueDate: '2026-12-10',
-    subStatus: 'Zapłacono',
-    taxDueDate: '2027-01-20',
-    notes: 'Budowa modelu marżowego i delegowanie sprzedaży.'
-  },
-  {
-    id: 'ctr-3',
-    clientName: 'Budimex Partner Sp. z o.o.',
-    serviceName: 'Diagnoza',
-    status: 'Zakończone',
-    startDate: '2026-11-02',
-    endDate: '2026-11-12',
-    netValue: 2500,
-    installments: [
-      { id: 'r1', label: 'Całość (100%)', amount: 3075, dueDate: '2026-11-04', paid: true }
-    ],
-    subcontractorName: 'Piotr Wiśniewski (Audytor)',
-    subCost: 600,
-    subDueDate: '2026-11-16',
-    subStatus: 'Zapłacono',
-    taxDueDate: '2026-12-20',
-    notes: 'Audyt wąskich gardeł przed przejściem na proces długoterminowy.'
-  },
-  {
-    id: 'ctr-4',
-    clientName: 'Grupa TechnoBud',
-    serviceName: 'Męska Twierdza',
-    status: 'W trakcie',
-    startDate: '2026-11-16',
-    endDate: '2026-12-31',
-    netValue: 5500,
-    installments: [
-      { id: 'r1', label: 'Rata 1 (50%)', amount: 3383, dueDate: '2026-11-17', paid: true },
-      { id: 'r2', label: 'Rata 2 (50%)', amount: 3382, dueDate: '2026-12-16', paid: false }
-    ],
-    subcontractorName: 'Tomasz Kaczmarek (Facylitator)',
-    subCost: 1200,
-    subDueDate: '2026-12-22',
-    subStatus: 'Do zapłaty',
-    taxDueDate: '2027-01-20',
-    notes: 'Program liderski dla 2 wspólników firmy.'
-  },
-  {
-    id: 'ctr-5',
-    clientName: 'Meble Nowak S.A.',
-    serviceName: 'Prezes na zastępstwo',
-    status: 'Zaplanowane',
-    startDate: '2026-12-01',
-    endDate: '2027-02-28',
-    netValue: 13500,
-    installments: [
-      { id: 'r1', label: 'Rata 1 (40%)', amount: 6642, dueDate: '2026-12-02', paid: false },
-      { id: 'r2', label: 'Rata 2 (30%)', amount: 4982, dueDate: '2027-01-15', paid: false },
-      { id: 'r3', label: 'Rata 3 (30%)', amount: 4981, dueDate: '2027-02-25', paid: false }
-    ],
-    subcontractorName: 'Marek Zieliński (Interim COO)',
-    subCost: 3800,
-    subDueDate: '2027-01-25',
-    subStatus: 'Do zapłaty',
-    taxDueDate: '2027-03-20',
-    notes: 'Przejęcie sterów operacyjnych na czas sukcesji zarządu.'
-  },
-  {
-    id: 'ctr-6',
-    clientName: 'Centrum Medyczne Vita',
-    serviceName: 'Diagnoza',
-    status: 'Zaplanowane',
-    startDate: '2026-11-23',
-    endDate: '2026-12-03',
-    netValue: 2500,
-    installments: [
-      { id: 'r1', label: 'Całość (100%)', amount: 3075, dueDate: '2026-11-24', paid: false }
-    ],
-    subcontractorName: '',
-    subCost: 0,
-    subDueDate: '',
-    subStatus: 'Brak',
-    taxDueDate: '2027-01-20',
-    notes: 'Diagnoza realizowana bezpośrednio przez Jacka Szelę.'
-  },
-  {
-    id: 'ctr-7',
-    clientName: 'Digital Peak Agency',
-    serviceName: 'Mentoring 1 na 1',
-    status: 'W trakcie',
-    startDate: '2026-11-04',
-    endDate: '2027-01-03',
-    netValue: 8500,
-    installments: [
-      { id: 'r1', label: 'Rata 1 (50%)', amount: 5228, dueDate: '2026-11-05', paid: true },
-      { id: 'r2', label: 'Rata 2 (50%)', amount: 5227, dueDate: '2026-12-10', paid: false }
-    ],
-    subcontractorName: 'Katarzyna Nowak (Analityk KPI)',
-    subCost: 1500,
-    subDueDate: '2026-12-14',
-    subStatus: 'Do zapłaty',
-    taxDueDate: '2027-01-20',
-    notes: 'Uporządkowanie rentowności projektów i cash flow agencji.'
-  }
-];
-
-const STATUS_OPTIONS = ['W trakcie', 'Zaplanowane', 'Zakończone', 'Wstrzymane'];
-const SUB_STATUS_OPTIONS = ['Do zapłaty', 'Zapłacono', 'Brak'];
-const VAT_COST_OPTIONS = [23, 8, 5, 0];
-
-// ============================================================================
-// FUNKCJE POMOCNICZE (DATY, FORMATOWANIE WALUTY, OBLICZENIA FINANSOWE)
-// ============================================================================
-
-function formatPLN(value) {
-  const num = Number(value) || 0;
-  return new Intl.NumberFormat('pl-PL', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(Math.round(num)) + ' zł';
-}
-
-function parseDate(dateStr) {
-  if (!dateStr) return null;
-  const [y, m, d] = dateStr.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
-}
-
-function toISODate(dateObj) {
-  if (!dateObj || isNaN(dateObj.getTime())) return '';
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function addDays(dateStr, days) {
-  const d = parseDate(dateStr);
-  if (!d) return '';
-  d.setDate(d.getDate() + Number(days || 0));
-  return toISODate(d);
-}
-
-function getNextMonth20th(dateStr) {
-  const d = parseDate(dateStr);
-  if (!d) return '';
-  const next = new Date(d.getFullYear(), d.getMonth() + 1, 20);
-  return toISODate(next);
-}
-
-function formatShortDate(dateStr) {
-  const d = parseDate(dateStr);
-  if (!d) return '—';
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  return `${day}.${month}`;
-}
-
-function formatFullDate(dateStr) {
-  const d = parseDate(dateStr);
-  if (!d) return '—';
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  return `${day}.${month}.${d.getFullYear()}`;
-}
-
-function getMondayOfWeek(dateStr) {
-  const d = parseDate(dateStr) || new Date();
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  const monday = new Date(d.getFullYear(), d.getMonth(), diff);
-  return toISODate(monday);
-}
-
-/**
- * Oblicza wszystkie wskaźniki finansowe, podatkowe i statusowe dla pojedynczej umowy
- */
-function calculateContractFinancials(contract, settings) {
-  const netValue = Number(contract.netValue) || 0;
-  const vatRate = Number(settings.vatRate) || 0;
-  const pitRate = Number(settings.pitRate) || 0;
-
-  const vatAmount = Math.round(netValue * (vatRate / 100));
-  const grossValue = netValue + vatAmount;
-
-  const effectiveSubCost =
-    contract.subStatus === 'Brak' ? 0 : Math.max(0, Number(contract.subCost) || 0);
-  // VAT z faktury podwykonawcy (brak pola w starszych umowach = podwykonawca bez VAT)
-  const subVatRate = Number(contract.subVatRate) || 0;
-  const subVat = Math.round(effectiveSubCost * (subVatRate / 100));
-  const subGross = effectiveSubCost + subVat;
-
-  // Pozostałe koszty projektu (faktury kosztowe)
-  const costs = Array.isArray(contract.costs) ? contract.costs : [];
-  let costsNet = 0;
-  let costsVat = 0;
-  let costsPaidNet = 0;
-  costs.forEach((item) => {
-    const net = Math.max(0, Number(item.net) || 0);
-    costsNet += net;
-    costsVat += Math.round(net * ((Number(item.vatRate) || 0) / 100));
-    if (item.paid) costsPaidNet += net;
-  });
-  const costsGross = costsNet + costsVat;
-
-  // Koszty netto razem (podwykonawca + faktury kosztowe) pomniejszają podstawę PIT/CIT
-  const totalCostsNet = effectiveSubCost + costsNet;
-  // VAT naliczony z faktur kosztowych pomniejsza VAT należny
-  const inputVat = subVat + costsVat;
-  const vatPayable = vatAmount - inputVat; // ujemny = nadwyżka VAT do odliczenia
-
-  const taxBase = settings.deductSubcontractor
-    ? Math.max(0, netValue - totalCostsNet)
-    : netValue;
-
-  const pitAmount = Math.round(taxBase * (pitRate / 100));
-  const totalTaxes = Math.max(0, vatPayable) + pitAmount;
-
-  // Zysk netto po kosztach i podatku dochodowym (VAT jest neutralny na poziomie netto)
-  const netProfit = netValue - totalCostsNet - pitAmount;
-  const netMargin = netValue > 0 ? (netProfit / netValue) * 100 : 0;
-
-  const installments = Array.isArray(contract.installments) ? contract.installments : [];
-  const scheduledGross = installments.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const paidGross = installments
-    .filter((item) => item.paid)
-    .reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
-  const remainingGross = Math.max(0, grossValue - paidGross);
-
-  const start = parseDate(contract.startDate);
-  const end = parseDate(contract.endDate);
-  const durationDays =
-    start && end ? Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1) : 0;
-
-  return {
-    netValue,
-    vatAmount,
-    grossValue,
-    effectiveSubCost,
-    subVatRate,
-    subVat,
-    subGross,
-    costsNet,
-    costsVat,
-    costsGross,
-    costsPaidNet,
-    totalCostsNet,
-    inputVat,
-    vatPayable,
-    vatDue: vatPayable,
-    pitAmount,
-    totalTaxes,
-    netProfit,
-    netMargin,
-    scheduledGross,
-    paidGross,
-    remainingGross,
-    durationDays
-  };
-}
-
-/**
- * Koszt firmy (faktura kosztowa): netto obniża podstawę PIT/CIT (gdy włączone odliczanie kosztów),
- * VAT z faktury obniża VAT do zapłaty w miesiącu kosztu (rozliczenie miesięczne: buildTaxSchedule).
- */
-export const COST_CATEGORIES = ['Biuro i czynsz', 'Marketing', 'Narzędzia i IT', 'Transport', 'Szkolenia', 'Usługi obce', 'ZUS społeczny', 'Składka zdrowotna', 'Inne'];
-const COST_VAT_OPTIONS = [23, 8, 5, 0];
-
-function calculateCostFinancials(cost, settings) {
-  const net = Math.max(0, Number(cost.netAmount) || 0);
-  const vatRate = isZusCategory(cost.category) ? 0 : Number(cost.vatRate) || 0;
-  const vat = Math.round(net * (vatRate / 100));
-  const gross = net + vat;
-  // Szacunek obniżenia PIT/CIT (zależy od formy opodatkowania i rodzaju kosztu)
-  const cfg = taxConfig(settings);
-  const rate = cfg.taxForm === 'skala' ? 12 : cfg.pitRate;
-  let share = cfg.taxForm === 'ryczalt' ? 0 : 1;
-  if (cost.category === ZUS_SOCIAL) share = 1;
-  if (cost.category === ZUS_HEALTH) share = { skala: 0, liniowy: 1, ryczalt: 0.5, cit: 1 }[cfg.taxForm];
-  const citRelief = Math.round(net * share * (rate / 100));
-  const taxRelief = vat + citRelief;
-  const reliefDate = cost.date ? getNextMonth20th(cost.date) : '';
-  return { net, vat, gross, citRelief, taxRelief, reliefDate };
-}
-
-// ============================================================================
-// ROZLICZENIE PODATKÓW (VAT i zaliczki PIT/CIT: miesięcznie albo kwartalnie)
-// ----------------------------------------------------------------------------
-// • VAT należny powstaje w miesiącu raty klienta (data raty = data faktury sprzedaży).
-//   Rata jest kwotą brutto, więc VAT = rata × stawka / (100 + stawka).
-// • VAT naliczony: faktury podwykonawców (termin wypłaty), koszty projektów (termin płatności)
-//   i koszty firmy (data kosztu) – w miesiącu faktury. ZUS nie ma VAT.
-// • VAT za okres (miesiąc albo kwartał) = należny − naliczony − nadwyżka z poprzednich okresów;
-//   nadwyżka przechodzi na kolejny okres. Termin: 25. dzień miesiąca po okresie.
-// • Zaliczka PIT/CIT za okres (termin: 20. dzień miesiąca po okresie):
-//   – skala: (12% × dochód narastająco − 3600 zł; nadwyżka ponad 120 000 zł × 32%) − zaliczki już należne;
-//   – liniowy / CIT: stawka × dochód narastająco − zaliczki już należne;
-//   – ryczałt: stawka × przychód okresu.
-//   Dochód = przychód netto − koszty netto − ZUS społeczny − część składki zdrowotnej,
-//   którą wolno odliczyć (liniowy: do rocznego limitu, ryczałt: 50%, skala: 0, CIT: cała).
-// • Bilans otwarcia: dokumenty sprzed jego daty nie są liczone ponownie; zamiast nich
-//   wchodzą stan konta, nadwyżka VAT, dane od początku roku i podatki jeszcze do zapłaty.
-// ============================================================================
-
-const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
-
-export const TAX_FORMS = [
-  { id: 'skala', label: 'Skala podatkowa (12% / 32%)' },
-  { id: 'liniowy', label: 'Podatek liniowy (19%)' },
-  { id: 'ryczalt', label: 'Ryczałt od przychodów' },
-  { id: 'cit', label: 'CIT (spółka)' }
-];
-
-export const ZUS_SOCIAL = 'ZUS społeczny';
-export const ZUS_HEALTH = 'Składka zdrowotna';
-const isZusCategory = (cat) => cat === ZUS_SOCIAL || cat === ZUS_HEALTH;
-
-export const DEFAULT_OPENING = {
-  date: '',
-  cash: 0,
-  vatCarry: 0,
-  vatDue: 0,
-  ytdRevenue: 0,
-  ytdCosts: 0,
-  ytdAdvances: 0,
-  pitDue: 0
-};
-
-export function taxConfig(settings) {
-  const s = settings || {};
-  const pitRate = Number(s.pitRate) || 0;
-  let taxForm = s.taxForm;
-  if (!TAX_FORMS.some((f) => f.id === taxForm)) {
-    if (s.deductSubcontractor === false) taxForm = 'ryczalt';
-    else if (pitRate === 19) taxForm = 'liniowy';
-    else if (pitRate === 9) taxForm = 'cit';
-    else taxForm = 'skala';
-  }
-  return {
-    vatRate: Number(s.vatRate) || 0,
-    pitRate,
-    taxForm,
-    vatPeriod: s.vatPeriod === 'quarter' ? 'quarter' : 'month',
-    pitPeriod: s.pitPeriod === 'quarter' ? 'quarter' : 'month',
-    healthLimit: s.healthLimit === undefined || s.healthLimit === '' ? 14100 : Number(s.healthLimit) || 0,
-    opening: { ...DEFAULT_OPENING, ...(s.opening || {}) }
-  };
-}
-
-function monthKey(iso) {
-  const d = parseDate(iso);
-  if (!d) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function nextMonthDay(key, day) {
-  const [y, m] = key.split('-').map(Number);
-  return toISODate(new Date(y, m, day)); // m (1–12) jako indeks = kolejny miesiąc
-}
-
-function addMonthKey(key, n) {
-  const [y, m] = key.split('-').map(Number);
-  const d = new Date(y, m - 1 + n, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
-
-const MONTH_NAMES_PL = [
-  'styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec',
-  'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'
-];
-const QUARTER_NAMES = ['I', 'II', 'III', 'IV'];
-
-function monthLabel(key) {
-  const [y, m] = key.split('-').map(Number);
-  return `${MONTH_NAMES_PL[m - 1]} ${y}`;
-}
-
-function quarterOf(key) {
-  return Math.floor((Number(key.slice(5, 7)) - 1) / 3);
-}
-function isPeriodEnd(key, period) {
-  return period === 'month' || Number(key.slice(5, 7)) % 3 === 0;
-}
-function periodLabel(key, period) {
-  return period === 'month' ? monthLabel(key) : `${QUARTER_NAMES[quarterOf(key)]} kwartał ${key.slice(0, 4)}`;
-}
-
-// Podatek narastająco od początku roku (bez ryczałtu)
-function incomeTaxYtd(base, cfg) {
-  const b = Math.max(0, base);
-  if (cfg.taxForm === 'skala') {
-    if (b <= 120000) return Math.max(0, b * 0.12 - 3600);
-    return 10800 + (b - 120000) * 0.32;
-  }
-  return b * (cfg.pitRate / 100);
-}
-
-export function buildTaxSchedule(contracts, costs, settings) {
-  const cfg = taxConfig(settings);
-  const { vatRate, opening } = cfg;
-  const openFrom = opening.date || '';
-  const counts = (iso) => !openFrom || (iso && iso >= openFrom);
-  const months = {};
-  const get = (iso) => {
-    if (!counts(iso)) return null;
-    const key = monthKey(iso);
-    if (!key) return null;
-    if (!months[key]) {
-      months[key] = { key, revenueNet: 0, vatOut: 0, costsNet: 0, vatIn: 0, zusSocial: 0, zusHealth: 0, sales: [], purchases: [], zus: [] };
-    }
-    return months[key];
-  };
-
-  (contracts || []).forEach((ctr) => {
-    (ctr.installments || []).forEach((inst) => {
-      const m = get(inst.dueDate);
-      if (!m) return;
-      const gross = Number(inst.amount) || 0;
-      const vat = vatRate > 0 ? (gross * vatRate) / (100 + vatRate) : 0;
-      m.vatOut += vat;
-      m.revenueNet += gross - vat;
-      m.sales.push({ name: `${ctr.clientName} — ${inst.label || 'rata'}`, date: inst.dueDate, gross, net: gross - vat, vat });
-    });
-    const calc = calculateContractFinancials(ctr, settings);
-    if (calc.effectiveSubCost > 0) {
-      const date = ctr.subDueDate || ctr.endDate;
-      const m = get(date);
-      if (m) {
-        m.costsNet += calc.effectiveSubCost;
-        m.vatIn += calc.subVat;
-        m.purchases.push({ name: `Podwykonawca: ${ctr.subcontractorName || '—'} (${ctr.clientName})`, date, net: calc.effectiveSubCost, vat: calc.subVat, gross: calc.subGross });
-      }
-    }
-    (Array.isArray(ctr.costs) ? ctr.costs : []).forEach((cost) => {
-      const date = cost.dueDate || ctr.endDate;
-      const m = get(date);
-      if (!m) return;
-      const net = Math.max(0, Number(cost.net) || 0);
-      const vat = (net * (Number(cost.vatRate) || 0)) / 100;
-      m.costsNet += net;
-      m.vatIn += vat;
-      m.purchases.push({ name: `${cost.name || 'Koszt projektu'} (${ctr.clientName})`, date, net, vat, gross: net + vat });
-    });
-  });
-
-  (costs || []).forEach((cost) => {
-    const m = get(cost.date);
-    if (!m) return;
-    const net = Math.max(0, Number(cost.netAmount) || 0);
-    if (cost.category === ZUS_SOCIAL) {
-      m.zusSocial += net;
-      m.zus.push({ name: `${cost.name || 'ZUS'} (ZUS społeczny)`, date: cost.date, amount: net });
-      return;
-    }
-    if (cost.category === ZUS_HEALTH) {
-      m.zusHealth += net;
-      m.zus.push({ name: `${cost.name || 'Składka zdrowotna'} (zdrowotna)`, date: cost.date, amount: net });
-      return;
-    }
-    const vat = (net * (Number(cost.vatRate) || 0)) / 100;
-    m.costsNet += net;
-    m.vatIn += vat;
-    m.purchases.push({ name: `${cost.name || 'Koszt firmy'} (koszt firmy)`, date: cost.date, net, vat, gross: net + vat });
-  });
-
-  // Ciągła lista miesięcy (z pustymi), domknięta do końca kwartału przy rozliczeniu kwartalnym
-  let keys = Object.keys(months).sort();
-  if (openFrom) keys.push(monthKey(openFrom));
-  keys = Array.from(new Set(keys.filter(Boolean))).sort();
-  const sorted = [];
-  if (keys.length) {
-    let last = keys[keys.length - 1];
-    while (!isPeriodEnd(last, cfg.vatPeriod) || !isPeriodEnd(last, cfg.pitPeriod)) last = addMonthKey(last, 1);
-    for (let k = keys[0]; k <= last; k = addMonthKey(k, 1)) {
-      sorted.push(months[k] || { key: k, revenueNet: 0, vatOut: 0, costsNet: 0, vatIn: 0, zusSocial: 0, zusHealth: 0, sales: [], purchases: [], zus: [] });
-    }
-  }
-
-  const openYear = openFrom ? openFrom.slice(0, 4) : '';
-  let vatCarry = Number(opening.vatCarry) || 0;
-  let vatAcc = { out: 0, in: 0, months: [] };
-  let year = '';
-  let ytdBase = 0;
-  let ytdAdvances = 0;
-  let ytdHealthDeducted = 0;
-  let ryczaltCarry = 0;
-  let pitAcc = { revenue: 0, costs: 0, zusDed: 0, months: [] };
-
-  sorted.forEach((m) => {
-    m.revenueNet = round2(m.revenueNet);
-    m.vatOut = round2(m.vatOut);
-    m.costsNet = round2(m.costsNet);
-    m.vatIn = round2(m.vatIn);
-    m.zusSocial = round2(m.zusSocial);
-    m.zusHealth = round2(m.zusHealth);
-    m.label = monthLabel(m.key);
-
-    // ---- VAT ----
-    vatAcc.out += m.vatOut;
-    vatAcc.in += m.vatIn;
-    vatAcc.months.push(m);
-    m.vatPayable = 0;
-    if (isPeriodEnd(m.key, cfg.vatPeriod)) {
-      m.vatSettle = true;
-      m.vatPeriodLabel = periodLabel(m.key, cfg.vatPeriod);
-      m.vatOutP = round2(vatAcc.out);
-      m.vatInP = round2(vatAcc.in);
-      m.vatCarryIn = round2(vatCarry);
-      const bal = round2(vatAcc.out - vatAcc.in - vatCarry);
-      m.vatPayable = bal > 0 ? Math.round(bal) : 0; // VAT wpłaca się w pełnych złotych
-      vatCarry = bal < 0 ? -bal : 0;
-      m.vatCarryOut = round2(vatCarry);
-      m.vatDueDate = nextMonthDay(m.key, 25);
-      m.vatPeriodMonths = vatAcc.months;
-      vatAcc = { out: 0, in: 0, months: [] };
-    }
-
-    // ---- PIT / CIT ----
-    const y = m.key.slice(0, 4);
-    if (y !== year) {
-      year = y;
-      ytdHealthDeducted = 0;
-      ryczaltCarry = 0;
-      if (y === openYear) {
-        ytdBase = (Number(opening.ytdRevenue) || 0) - (Number(opening.ytdCosts) || 0);
-        ytdAdvances = Number(opening.ytdAdvances) || 0;
-      } else {
-        ytdBase = 0;
-        ytdAdvances = 0;
-      }
-    }
-    let healthDed = 0;
-    if (cfg.taxForm === 'cit') healthDed = m.zusHealth;
-    else if (cfg.taxForm === 'ryczalt') healthDed = m.zusHealth * 0.5;
-    else if (cfg.taxForm === 'liniowy') {
-      healthDed = Math.max(0, Math.min(m.zusHealth, cfg.healthLimit - ytdHealthDeducted));
-      ytdHealthDeducted += healthDed;
-    }
-    m.zusDeducted = round2(m.zusSocial + healthDed);
-    m.healthDeducted = round2(healthDed);
-    pitAcc.revenue += m.revenueNet;
-    pitAcc.costs += m.costsNet;
-    pitAcc.zusDed += m.zusDeducted;
-    pitAcc.months.push(m);
-    if (cfg.taxForm !== 'ryczalt') {
-      ytdBase += m.revenueNet - m.costsNet - m.zusDeducted;
-      m.ytdBase = round2(ytdBase);
-    } else {
-      m.ytdBase = null;
-    }
-    m.pitAdvance = 0;
-    if (isPeriodEnd(m.key, cfg.pitPeriod)) {
-      m.pitSettle = true;
-      m.pitPeriodLabel = periodLabel(m.key, cfg.pitPeriod);
-      m.pitRevenueP = round2(pitAcc.revenue);
-      m.pitCostsP = round2(pitAcc.costs);
-      m.pitZusP = round2(pitAcc.zusDed);
-      if (cfg.taxForm === 'ryczalt') {
-        const base = pitAcc.revenue - pitAcc.zusDed - ryczaltCarry;
-        m.ryczaltCarryIn = round2(ryczaltCarry);
-        ryczaltCarry = base < 0 ? -base : 0;
-        m.pitBase = round2(Math.max(0, base));
-        m.pitAdvance = Math.round(Math.max(0, base) * (cfg.pitRate / 100));
-      } else {
-        const dueYtd = Math.round(incomeTaxYtd(ytdBase, cfg));
-        m.pitDueYtd = dueYtd;
-        m.pitPaidBefore = Math.round(ytdAdvances);
-        m.pitAdvance = Math.max(0, dueYtd - Math.round(ytdAdvances));
-        ytdAdvances += m.pitAdvance;
-      }
-      m.pitDueDate = nextMonthDay(m.key, 20);
-      m.pitPeriodMonths = pitAcc.months;
-      pitAcc = { revenue: 0, costs: 0, zusDed: 0, months: [] };
-    }
-    m.totalPayable = m.vatPayable + m.pitAdvance;
-  });
-
-  const totals = sorted.reduce(
-    (t, m) => ({
-      revenueNet: t.revenueNet + m.revenueNet,
-      costsNet: t.costsNet + m.costsNet,
-      vatOut: t.vatOut + m.vatOut,
-      vatIn: t.vatIn + m.vatIn,
-      vatPayable: t.vatPayable + m.vatPayable,
-      pitAdvance: t.pitAdvance + m.pitAdvance,
-      zus: t.zus + m.zusSocial + m.zusHealth
-    }),
-    { revenueNet: 0, costsNet: 0, vatOut: 0, vatIn: 0, vatPayable: 0, pitAdvance: 0, zus: 0 }
-  );
-  totals.vatCarryLeft = round2(vatCarry);
-
-  // Płatności podatków w dniach terminów (do wykresów i harmonogramu)
-  const payments = [];
-  if (openFrom) {
-    const ok = monthKey(openFrom);
-    const prev = addMonthKey(ok, -1);
-    if (Number(opening.vatDue) > 0) {
-      payments.push({ date: `${ok}-25` >= openFrom ? `${ok}-25` : openFrom, amount: Math.round(Number(opening.vatDue)), kind: 'VAT', month: `${monthLabel(prev)} (z bilansu otwarcia)`, opening: true });
-    }
-    if (Number(opening.pitDue) > 0) {
-      payments.push({ date: `${ok}-20` >= openFrom ? `${ok}-20` : openFrom, amount: Math.round(Number(opening.pitDue)), kind: 'PIT/CIT', month: `${monthLabel(prev)} (z bilansu otwarcia)`, opening: true });
-    }
-  }
-  sorted.forEach((m) => {
-    if (m.vatPayable > 0) payments.push({ date: m.vatDueDate, amount: m.vatPayable, kind: 'VAT', month: m.vatPeriodLabel, m });
-    if (m.pitAdvance > 0) payments.push({ date: m.pitDueDate, amount: m.pitAdvance, kind: 'PIT/CIT', month: m.pitPeriodLabel, m });
-  });
-  payments.sort((a, b) => a.date.localeCompare(b.date));
-  totals.vatPayable += payments.filter((p) => p.opening && p.kind === 'VAT').reduce((s, p) => s + p.amount, 0);
-  totals.pitAdvance += payments.filter((p) => p.opening && p.kind === 'PIT/CIT').reduce((s, p) => s + p.amount, 0);
-
-  return { months: sorted, totals, payments, cfg };
-}
-
-// Wszystkie ruchy na koncie (brutto) od daty bilansu otwarcia: + wpływy, − wydatki i podatki
-export function buildCashEvents(contracts, costs, settings, schedule) {
-  const cfg = taxConfig(settings);
-  const from = cfg.opening.date || '';
-  const ok = (d) => d && (!from || d >= from);
-  const ev = [];
-  (contracts || []).forEach((ctr) => {
-    (ctr.installments || []).forEach((i) => ok(i.dueDate) && ev.push({ date: i.dueDate, amount: Number(i.amount) || 0 }));
-    const calc = calculateContractFinancials(ctr, settings);
-    if (calc.effectiveSubCost > 0 && ok(ctr.subDueDate)) ev.push({ date: ctr.subDueDate, amount: -calc.subGross });
-    (Array.isArray(ctr.costs) ? ctr.costs : []).forEach((c) => {
-      if (!ok(c.dueDate)) return;
-      const net = Math.max(0, Number(c.net) || 0);
-      ev.push({ date: c.dueDate, amount: -(net + Math.round(net * ((Number(c.vatRate) || 0) / 100))) });
-    });
-  });
-  (costs || []).forEach((c) => ok(c.date) && ev.push({ date: c.date, amount: -calculateCostFinancials(c, settings).gross }));
-  (schedule || buildTaxSchedule(contracts, costs, settings)).payments.forEach((p) => ok(p.date) && ev.push({ date: p.date, amount: -p.amount }));
-  return { from, openingCash: Number(cfg.opening.cash) || 0, events: ev };
-}
-
-// Saldo konta na dzień (przed tym dniem): stan z bilansu otwarcia + ruchy od jego daty
-export function cashBefore(cash, isoDate) {
-  if (!cash.from) return 0;
-  return cash.openingCash + cash.events.filter((e) => e.date < isoDate).reduce((s, e) => s + e.amount, 0);
-}
 
 // ============================================================================
 // FORMULARZE DO DRUKU (raport podatkowy, umowy i raty, koszty, karta umowy)
@@ -1882,6 +1222,19 @@ function ContractModal({ isOpen, onClose, onSave, onDelete, initialContract, set
               </div>
             </div>
 
+            {accountsOf(settings).length > 1 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Wpłaty i wydatki tej umowy na konto</label>
+                <select
+                  value={formData.accountId || accountsOf(settings)[0].id}
+                  onChange={(e) => setFormData({ ...formData, accountId: e.target.value })}
+                  className="w-full sm:w-80 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm"
+                >
+                  {accountsOf(settings).map((a) => <option key={a.id} value={a.id}>{a.name || 'Konto'}</option>)}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -2470,6 +1823,7 @@ function SettingsModal({ isOpen, onClose, settings, onSaveSettings }) {
         vatPeriod: cfg.vatPeriod,
         pitPeriod: cfg.pitPeriod,
         healthLimit: cfg.healthLimit,
+        healthLimits: cfg.healthLimits,
         opening: cfg.opening
       });
     }
@@ -2586,15 +1940,22 @@ function SettingsModal({ isOpen, onClose, settings, onSaveSettings }) {
               {draft.taxForm === 'liniowy' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Roczny limit odliczenia składki zdrowotnej (zł)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="100"
-                    value={draft.healthLimit}
-                    onChange={(e) => setDraft({ ...draft, healthLimit: Math.max(0, Number(e.target.value) || 0) })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold"
-                  />
-                  <span className="text-[10px] text-slate-500">W 2026 r. 14 100 zł.</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {Object.keys(draft.healthLimits || {}).sort().map((y) => (
+                      <label key={y} className="text-[11px] text-slate-600">
+                        {y} r.
+                        <input
+                          type="number"
+                          min="0"
+                          step="100"
+                          value={draft.healthLimits[y]}
+                          onChange={(e) => setDraft({ ...draft, healthLimit: 14100, healthLimits: { ...draft.healthLimits, [y]: Math.max(0, Number(e.target.value) || 0) } })}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <span className="text-[10px] text-slate-500">2026 r.: 14 100 zł, 2027 r.: 15 100 zł.</span>
                 </div>
               )}
             </div>
@@ -3595,7 +2956,52 @@ function ContractsTableView({
   onToggleSubStatus
 }) {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+    <>
+    {/* Telefon: karty zamiast szerokiej tabeli */}
+    <div className="md:hidden space-y-2.5">
+      {contracts.length === 0 && <div className="bg-white rounded-2xl border border-slate-200 py-10 text-center text-sm text-slate-500">Brak umów spełniających wybrane filtry.</div>}
+      {contracts.map((ctr) => {
+        const calc = calculateContractFinancials(ctr, settings);
+        return (
+          <div key={ctr.id} className="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2.5" onClick={() => onEditContract(ctr)}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-bold text-slate-900 text-sm">{ctr.clientName}</div>
+                <div className="text-xs font-semibold text-[#991B1B]">{ctr.serviceName}</div>
+                <div className="text-[11px] text-slate-500">{formatShortDate(ctr.startDate)} – {formatFullDate(ctr.endDate)}</div>
+              </div>
+              <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                <StatusBadge status={ctr.status} onChange={(newSt) => onUpdateStatus(ctr.id, newSt)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[11px]">
+              <div><div className="text-slate-500">Netto</div><div className="font-bold text-slate-900 text-xs">{formatPLN(calc.netValue)}</div></div>
+              <div><div className="text-slate-500">Wpłacono</div><div className="font-bold text-amber-700 text-xs">{formatPLN(calc.paidGross)}</div></div>
+              <div><div className="text-slate-500">Zysk netto</div><div className="font-bold text-emerald-700 text-xs">{formatPLN(calc.netProfit)}</div></div>
+            </div>
+            <div className="flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
+              {(ctr.installments || []).map((inst) => (
+                <button
+                  key={inst.id}
+                  type="button"
+                  onClick={() => onToggleInstallmentPaid(ctr.id, inst.id)}
+                  className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 ${inst.paid ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-amber-50 text-amber-900 border-amber-300'}`}
+                >
+                  {inst.paid ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                  {formatPLN(inst.amount)} • {formatShortDate(inst.dueDate)}
+                </button>
+              ))}
+              {calc.effectiveSubCost > 0 && (
+                <button type="button" onClick={() => onToggleSubStatus(ctr.id)} className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold ${ctr.subStatus === 'Zapłacono' ? 'bg-slate-50 text-slate-600 border-slate-300' : 'bg-rose-50 text-rose-800 border-rose-300'}`}>
+                  Podwykonawca {formatPLN(calc.subGross)}{ctr.subStatus === 'Zapłacono' ? ' ✓' : ''}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    <div className="hidden md:block bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -3782,6 +3188,7 @@ function ContractsTableView({
         </table>
       </div>
     </div>
+    </>
   );
 }
 
@@ -4359,6 +3766,14 @@ function CostModal({ isOpen, onClose, onSave, onDelete, initialCost, settings })
             <input type="checkbox" checked={!!form.paid} onChange={(e) => setForm({ ...form, paid: e.target.checked })} />
             Zapłacono
           </label>
+          {accountsOf(settings).length > 1 && (
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Płacę z konta</label>
+              <select className={field} value={form.accountId || accountsOf(settings)[0].id} onChange={(e) => setForm({ ...form, accountId: e.target.value })}>
+                {accountsOf(settings).map((a) => <option key={a.id} value={a.id}>{a.name || 'Konto'}</option>)}
+              </select>
+            </div>
+          )}
           <textarea className={field} rows={2} placeholder="Notatki (opcjonalnie)" value={form.notes || ''} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
 
           <div className="bg-slate-50 rounded-xl border border-slate-200 p-3.5 space-y-1.5 text-xs">
@@ -4427,7 +3842,29 @@ function CostsView({ costs, settings, onAdd, onEdit, onTogglePaid }) {
         </button>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Telefon: lista zamiast tabeli */}
+      <div className="md:hidden divide-y divide-slate-200/80">
+        {sorted.length === 0 && <div className="py-10 text-center text-sm text-slate-500">Brak kosztów.</div>}
+        {sorted.map((c) => {
+          const cc = calculateCostFinancials(c, settings);
+          return (
+            <div key={c.id} className="px-4 py-3 flex items-center gap-3" onClick={() => onEdit(c)}>
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-slate-900 text-sm truncate">{c.name}</div>
+                <div className="text-[11px] text-slate-500">{formatFullDate(c.date)} • {c.category}</div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="font-bold text-orange-800 text-sm">-{formatPLN(cc.gross)}</div>
+                <button type="button" onClick={(e) => { e.stopPropagation(); onTogglePaid(c); }} className={`mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${c.paid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                  {c.paid ? 'Zapłacono' : 'Do zapłaty'}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        {sorted.length > 0 && <div className="px-4 py-3 flex justify-between text-sm font-bold bg-slate-50"><span>Razem brutto</span><span>{formatPLN(totals.gross)}</span></div>}
+      </div>
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="bg-slate-100/90 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
@@ -4822,7 +4259,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
           setAction('wave');
         }}
         onAnimationEnd={() => setAction((a) => (a === 'yawn' || a === 'scratch' || a === 'wave' ? '' : a))}
-        className={`pointer-events-auto w-28 h-28 sm:w-36 sm:h-36 drop-shadow-lg select-none ${dragging ? 'cursor-grabbing scale-105 -rotate-6 motion-reduce:rotate-0 motion-reduce:scale-100' : 'cursor-grab'} transition-transform ${dragging ? '' : effect} ${mood === 'worried' && !dragging ? 'bbd-shake' : ''}`}
+        className={`pointer-events-auto w-20 h-20 sm:w-36 sm:h-36 drop-shadow-lg select-none ${dragging ? 'cursor-grabbing scale-105 -rotate-6 motion-reduce:rotate-0 motion-reduce:scale-100' : 'cursor-grab'} transition-transform ${dragging ? '' : effect} ${mood === 'worried' && !dragging ? 'bbd-shake' : ''}`}
         title="Lotek — kliknij, żeby coś szybko wpisać; przeciągnij, żeby przenieść"
         aria-label="Pomocnik Lotek (kliknij albo przeciągnij)"
       >
@@ -4896,54 +4333,6 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
 // ============================================================================
 // ASYSTENT: powitanie i szybkie wprowadzanie danych w jednym oknie
 // ============================================================================
-
-const uid = (p) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-function addMonthsISO(iso, n) {
-  const d = parseDate(iso);
-  if (!d) return iso;
-  const day = d.getDate();
-  const r = new Date(d.getFullYear(), d.getMonth() + n, 1);
-  const last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
-  r.setDate(Math.min(day, last));
-  return toISODate(r);
-}
-
-function buildInstallments(plan, gross, start, end) {
-  const g = Math.round(Number(gross) || 0);
-  if (plan === 'full') return [{ id: uid('r'), label: 'Całość (100%)', amount: g, dueDate: start, paid: false }];
-  if (plan === 'half') {
-    const a = Math.round(g / 2);
-    const mid = addDays(start, Math.max(1, Math.round(((parseDate(end) - parseDate(start)) / 86400000) / 2)));
-    return [
-      { id: uid('r'), label: 'Rata 1 (50%)', amount: a, dueDate: start, paid: false },
-      { id: uid('r'), label: 'Rata 2 (50%)', amount: g - a, dueDate: mid, paid: false }
-    ];
-  }
-  if (plan === '403030') {
-    const a = Math.round(g * 0.4);
-    const b = Math.round(g * 0.3);
-    const days = Math.max(2, Math.round((parseDate(end) - parseDate(start)) / 86400000));
-    return [
-      { id: uid('r'), label: 'Rata 1 (40%)', amount: a, dueDate: start, paid: false },
-      { id: uid('r'), label: 'Rata 2 (30%)', amount: b, dueDate: addDays(start, Math.round(days / 2)), paid: false },
-      { id: uid('r'), label: 'Rata 3 (30%)', amount: g - a - b, dueDate: end, paid: false }
-    ];
-  }
-  // co miesiąc przez czas trwania umowy
-  const s = parseDate(start);
-  const e = parseDate(end);
-  let n = s && e ? (e.getFullYear() - s.getFullYear()) * 12 + (e.getMonth() - s.getMonth()) + 1 : 1;
-  n = Math.max(1, Math.min(12, n));
-  const part = Math.floor(g / n);
-  return Array.from({ length: n }, (_, k) => ({
-    id: uid('r'),
-    label: `Rata ${k + 1}/${n}`,
-    amount: k === n - 1 ? g - part * (n - 1) : part,
-    dueDate: addMonthsISO(start, k),
-    paid: false
-  }));
-}
 
 const ASSISTANT_KEY = 'bbd-assistant';
 
@@ -5452,7 +4841,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
   );
 }
 
-export default function App({ contracts, costs, settings, store, workspaceName, userEmail, onOpenTeam, onLogout, onOpenAdmin }) {
+export default function App({ contracts, costs, settings, store, workspaceName, workspaceId, userEmail, onOpenTeam, onLogout, onOpenAdmin, demo = false }) {
   const setContracts = (updater) => {
     const next = typeof updater === 'function' ? updater(contracts) : updater;
     const before = new Map(contracts.map((c) => [c.id, c]));
@@ -5481,6 +4870,8 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [toolsTab, setToolsTab] = useState(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   // Asystent otwiera się sam raz dziennie (chyba że wyłączony)
   useEffect(() => {
     try {
@@ -5703,12 +5094,22 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       {/* ==================================================================== */}
       {/* GÓRNY PASEK MARKI: JACEK SZELA — BIZNES BEZ DRAMATÓW                 */}
       {/* ==================================================================== */}
-      <header className="no-print bg-[#1E293B] text-white border-b border-slate-800 sticky top-0 z-30 shadow-sm">
+      <header className="no-print bg-[#1E293B] text-white border-b border-slate-800 md:sticky top-0 z-30 shadow-sm">
         <div className="max-w-[1480px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <BrandLogo />
+          <div className="flex items-center justify-between gap-2">
+            <BrandLogo />
+            <div className="flex md:hidden items-center gap-1.5">
+              <button type="button" onClick={() => setAssistantOpen(true)} className="p-2.5 rounded-xl bg-amber-500 text-slate-900 cursor-pointer" title="Asystent">
+                <Sparkles className="w-5 h-5" />
+              </button>
+              <button type="button" onClick={() => setMenuOpen((v) => !v)} className="p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-100 cursor-pointer" title="Menu" aria-expanded={menuOpen}>
+                {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+            </div>
+          </div>
 
           {/* Przyciski głównych akcji */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className={`${menuOpen ? 'grid' : 'hidden'} grid-cols-2 md:flex md:flex-wrap items-center gap-2 sm:gap-2.5`} onClick={(e) => e.target.closest('button') && !e.target.closest('[data-keep-menu]') && setMenuOpen(false)}>
             <button
               type="button"
               onClick={() => {
@@ -5718,7 +5119,18 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               className="px-4 py-2 rounded-xl bg-[#991B1B] hover:bg-[#B91C1C] text-white text-xs sm:text-sm font-bold shadow-xs inline-flex items-center gap-1.5 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Dodaj nową umowę / klienta</span>
+              <span className="md:hidden">Nowa umowa</span>
+              <span className="hidden md:inline">Dodaj nową umowę / klienta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setToolsTab('import')}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer"
+              title="Import z Excela, KSeF i wyciągu, konta, scenariusze, wezwania, ZUS, przypomnienia"
+            >
+              <Wrench className="w-4 h-4 text-slate-300" />
+              <span>Narzędzia</span>
             </button>
 
             <button
@@ -5737,7 +5149,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               title="Asystent: szybkie wprowadzanie wpłat, umów, kosztów i ZUS"
             >
               <Sparkles className="w-4 h-4" />
-              <span className="hidden sm:inline">Asystent</span>
+              <span>Asystent</span>
             </button>
 
             <button
@@ -5747,7 +5159,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               title="Formularze do druku: raport podatkowy, umowy, koszty, karta umowy"
             >
               <Printer className="w-4 h-4 text-slate-300" />
-              <span className="hidden sm:inline">Raporty</span>
+              <span>Raporty</span>
             </button>
 
             <button
@@ -5757,17 +5169,19 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               title="Pobierz zestawienie do Excela (CSV)"
             >
               <Download className="w-4 h-4 text-slate-300" />
-              <span className="hidden sm:inline">Eksportuj CSV</span>
+              <span>Eksportuj CSV</span>
             </button>
 
             {!resetConfirmOpen ? (
               <button
                 type="button"
+                data-keep-menu
                 onClick={() => setResetConfirmOpen(true)}
                 className="p-2 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-slate-400 hover:text-white border border-slate-700/70 transition cursor-pointer"
                 title="Wczytaj dane przykładowe (usuwa obecne umowy)"
               >
                 <RotateCcw className="w-4 h-4" />
+                <span className="md:hidden text-xs font-semibold ml-1.5">Dane przykładowe</span>
               </button>
             ) : (
               <div className="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-xl border border-rose-500/50">
@@ -5797,7 +5211,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
                 title="Wnioski o dostęp i kody"
               >
                 <KeyRound className="w-4 h-4" />
-                <span className="hidden sm:inline">Administrator</span>
+                <span>Administrator</span>
               </button>
             )}
 
@@ -5808,7 +5222,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               title={`Firma: ${workspaceName}`}
             >
               <UserPlus className="w-4 h-4 text-slate-300" />
-              <span className="hidden sm:inline">Zespół</span>
+              <span>Zespół</span>
             </button>
 
             <button
@@ -5818,6 +5232,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
               title={`Wyloguj (${userEmail})`}
             >
               <LogOut className="w-4 h-4" />
+              <span className="md:hidden text-xs font-semibold ml-1.5">Wyloguj</span>
             </button>
           </div>
         </div>
@@ -5849,6 +5264,24 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
         />
       )}
 
+      {toolsTab && (
+        <Narzedzia
+          initialTab={toolsTab}
+          onClose={() => setToolsTab(null)}
+          contracts={contracts}
+          costs={costs}
+          settings={settings}
+          workspaceName={workspaceName}
+          workspaceId={workspaceId}
+          userEmail={userEmail}
+          demo={demo}
+          toast={showToast}
+          onSaveContract={(c) => store.saveContract(c)}
+          onSaveCost={(c) => store.saveCost(c)}
+          onSaveSettings={(v) => setSettings(v)}
+        />
+      )}
+
       {printOpen && (
         <PrintView
           onClose={() => setPrintOpen(false)}
@@ -5865,7 +5298,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       )}
 
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#1E293B] text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
+        <div className="fixed bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 bg-[#1E293B] text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -5874,16 +5307,16 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       {/* ==================================================================== */}
       {/* GŁÓWNY OBSZAR ROBOCZY                                                */}
       {/* ==================================================================== */}
-      <main className="no-print max-w-[1480px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1">
+      <main className="no-print max-w-[1480px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6 flex-1">
         {/* PASEK KPI (5 KART FINANSOWYCH) */}
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
           {/* KPI 1: Przychód netto */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+          <div className="col-span-2 lg:col-span-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/90 shadow-2xs">
             <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
               <span>Przychód netto (umowy)</span>
               <TrendingUp className="w-4 h-4 text-slate-700" />
             </div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-2">
+            <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-2">
               {formatPLN(kpi.totalNet)}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
@@ -5893,12 +5326,12 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
           </div>
 
           {/* KPI 2: Wpłacono / Pozostało */}
-          <div className="bg-white rounded-2xl p-4 border border-amber-200/90 shadow-2xs">
+          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-amber-200/90 shadow-2xs">
             <div className="flex items-center justify-between text-amber-800 text-xs font-semibold">
               <span>Wpłacono (brutto)</span>
               <Wallet className="w-4 h-4 text-amber-600" />
             </div>
-            <div className="text-2xl font-extrabold text-amber-700 mt-2">
+            <div className="text-lg sm:text-2xl font-extrabold text-amber-700 mt-2">
               {formatPLN(kpi.totalPaidGross)}
             </div>
             <div className="text-[11px] text-slate-600 mt-1">
@@ -5908,12 +5341,12 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
           </div>
 
           {/* KPI 3: Koszt podwykonawców */}
-          <div className="bg-white rounded-2xl p-4 border border-rose-200/90 shadow-2xs">
+          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-rose-200/90 shadow-2xs">
             <div className="flex items-center justify-between text-rose-800 text-xs font-semibold">
               <span>Koszty netto (projekty i firma)</span>
               <Users className="w-4 h-4 text-rose-600" />
             </div>
-            <div className="text-2xl font-extrabold text-rose-700 mt-2">
+            <div className="text-lg sm:text-2xl font-extrabold text-rose-700 mt-2">
               {formatPLN(kpi.totalSubCost + kpi.totalCostsNet)}
             </div>
             <div className="text-[11px] text-slate-600 mt-1">
@@ -5927,12 +5360,12 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
           </div>
 
           {/* KPI 4: Podatki (VAT + PIT/CIT) */}
-          <div className="bg-white rounded-2xl p-4 border border-purple-200/90 shadow-2xs">
+          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-purple-200/90 shadow-2xs">
             <div className="flex items-center justify-between text-purple-800 text-xs font-semibold">
               <span>Podatki (VAT + PIT/CIT)</span>
               <Landmark className="w-4 h-4 text-purple-700" />
             </div>
-            <div className="text-2xl font-extrabold text-purple-800 mt-2">
+            <div className="text-lg sm:text-2xl font-extrabold text-purple-800 mt-2">
               {formatPLN(kpi.totalTaxes)}
             </div>
             <div className="text-[11px] text-slate-600 mt-1">
@@ -5942,12 +5375,12 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
           </div>
 
           {/* KPI 5: Zysk netto po podatkach */}
-          <div className="bg-white rounded-2xl p-4 border border-emerald-200/90 shadow-2xs">
+          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-emerald-200/90 shadow-2xs">
             <div className="flex items-center justify-between text-emerald-800 text-xs font-semibold">
               <span>Zysk netto po podatkach</span>
               <ArrowUpRight className="w-4 h-4 text-emerald-600" />
             </div>
-            <div className="text-2xl font-extrabold text-emerald-700 mt-2">
+            <div className="text-lg sm:text-2xl font-extrabold text-emerald-700 mt-2">
               {formatPLN(kpi.totalNetProfit)}
             </div>
             <div className="text-[11px] text-slate-600 mt-1">
@@ -5959,59 +5392,59 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
         </section>
 
         {/* PASEK ZAKŁADEK I FILTRÓW */}
-        <section className="bg-white rounded-2xl p-3.5 border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <section className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           {/* Zakładki nawigacyjne */}
-          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div className="flex flex-nowrap xl:flex-wrap overflow-x-auto no-scrollbar items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTab('timeline')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'timeline'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <GanttChartSquare className="w-4 h-4" />
-              <span>Harmonogram i Oś Czasu (Gantt)</span>
+              <span className="sm:hidden">Harmonogram</span><span className="hidden sm:inline">Harmonogram i Oś Czasu (Gantt)</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('contracts')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'contracts'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <ListChecks className="w-4 h-4" />
-              <span>Lista umów i rozliczenia ({filteredContracts.length})</span>
+              <span className="sm:hidden">Umowy ({filteredContracts.length})</span><span className="hidden sm:inline">Lista umów i rozliczenia ({filteredContracts.length})</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('analytics')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'analytics'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              <span>Analiza Cash Flow i Podatki</span>
+              <span className="sm:hidden">Cash flow i podatki</span><span className="hidden sm:inline">Analiza Cash Flow i Podatki</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('costs')}
-              className={`px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'costs'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <Wallet className="w-4 h-4" />
-              <span>Koszty firmy ({costs.length})</span>
+              <span className="sm:hidden">Koszty ({costs.length})</span><span className="hidden sm:inline">Koszty firmy ({costs.length})</span>
             </button>
           </div>
 
