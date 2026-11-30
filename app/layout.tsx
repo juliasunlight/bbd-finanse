@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Biznes bez dramatów · Finanse',
-  description: 'Harmonogram umów i cash flow dla firm usługowych.',
+  description: 'Umowy, raty, koszty, VAT, PIT i ZUS oraz prognoza salda dla firm usługowych.',
   icons: { icon: '/icon.svg', apple: '/apple-icon.png' },
   appleWebApp: { capable: true, title: 'BBD Finanse', statusBarStyle: 'black-translucent' },
 };

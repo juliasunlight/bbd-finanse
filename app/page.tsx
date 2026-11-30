@@ -23,12 +23,12 @@ const PROBLEMS = [
 
 const FEATURES = [
   { icon: CalendarRange, t: 'Harmonogram umów i rat', d: 'Każda umowa rozpisana na raty na osi czasu. Od razu widać, kto i kiedy ma zapłacić, a kto jest po terminie.' },
-  { icon: Wallet, t: 'Cash flow i saldo z wyprzedzeniem', d: 'Wpływy, koszty, podatki i ZUS w jednym kalendarzu. Widzisz saldo konta na kolejne miesiące, zanim pojawi się problem.' },
+  { icon: Wallet, t: 'Przepływy pieniężne i saldo z wyprzedzeniem', d: 'Wpływy, koszty, podatki i ZUS w jednym kalendarzu. Widzisz saldo konta na kolejne miesiące, zanim pojawi się problem.' },
   { icon: Landmark, t: 'VAT i PIT bez zgadywania', d: 'Rozliczenia miesięczne albo kwartalne, przeniesienie nadwyżki VAT, zaliczki PIT. Skala, liniowy, ryczałt albo CIT.' },
   { icon: Scale, t: 'ZUS i składka zdrowotna', d: 'ZUS społeczny i zdrowotna liczone osobno, z właściwym odliczeniem dla wybranej formy opodatkowania.' },
   { icon: Receipt, t: 'Koszty firmy i koszty umów', d: 'Koszty stałe firmy oraz koszty przypisane do konkretnej umowy, z podwykonawcami i fakturami.' },
   { icon: BookOpen, t: 'Bilans otwarcia', d: 'Zaczynasz w dowolnym momencie roku: wpisujesz stan konta, VAT do przeniesienia i dotychczasowe przychody.' },
-  { icon: Printer, t: 'Raporty i wydruki', d: 'Karty klientów i umów, rejestry, rachunek wyników, cash flow. Druk dla jednego klienta albo zbiorczo dla wszystkich, eksport do CSV.' },
+  { icon: Printer, t: 'Raporty i wydruki', d: 'Karty klientów i umów, rejestry, rachunek wyników, przepływy pieniężne. Druk dla jednego klienta albo zbiorczo dla wszystkich, eksport do CSV.' },
   { icon: Sparkles, t: 'Asystent z Lotkiem', d: 'Rano zapyta, co dziś robisz, i poprowadzi krok po kroku: wpłata klienta, nowa umowa, faktura, ZUS. Dane same trafiają do tabel.' },
   { icon: Users, t: 'Praca zespołowa', d: 'Zapraszasz wspólnika albo księgową na ten sam e-mail i pracujecie na jednych danych.' },
 ];
@@ -126,7 +126,7 @@ const ECOSYSTEM = [
   { name: 'Biznes bez dramatów', href: 'https://www.biznesbezdramatow.com', label: 'biznesbezdramatow.com', d: 'Diagnoza firmy, mentoring 1:1 i prezes na zastępstwo. Pomagamy właścicielowi przestać ciągnąć wszystko na sobie i przestawić firmę na system.' },
   { name: 'Męska Twierdza', href: 'https://www.meskatwierdza.online', label: 'meskatwierdza.online', d: 'Zamknięte koło dla mężczyzn, którzy prowadzą firmy. Cykl 90 dni, cotygodniowe spotkania w stałym gronie.' },
   { name: 'Kariera bez dramatów', href: 'https://www.karierabezdramatow.online', label: 'karierabezdramatow.online', d: 'Mentoring kariery 1:1 dla osób, które chcą zmienić pracę, wrócić na rynek pracy albo zrozumieć, w którą stronę iść dalej. Dziesięć spotkań i AI-mentor między sesjami.' },
-  { name: 'Biznes bez dramatów · Finanse', href: null, label: 'jesteś tutaj', d: 'Harmonogram umów, cash flow, podatki i raporty dla firm usługowych.' },
+  { name: 'Biznes bez dramatów · Finanse', href: null, label: 'jesteś tutaj', d: 'Harmonogram umów, przepływy pieniężne, podatki i raporty dla firm usługowych.' },
 ];
 
 const BUBBLES = [

@@ -1,9 +1,9 @@
 export function Brand() {
   return (
     <div className="flex flex-col items-center text-center select-none">
-      <span className="font-bold tracking-[0.22em] text-sm text-slate-900">JACEK SZELA</span>
-      <span className="text-[#991B1B] font-extrabold tracking-[0.18em] text-[11px] uppercase mt-0.5">BIZNES BEZ DRAMATÓW</span>
-      <span className="text-slate-500 text-xs mt-3">Harmonogram umów i cash flow</span>
+      <span className="font-bold tracking-[0.18em] text-sm text-slate-900 uppercase">Biznes bez dramatów</span>
+      <span className="text-[#991B1B] font-extrabold tracking-[0.3em] text-[11px] uppercase mt-0.5">Finanse</span>
+      <span className="text-slate-500 text-xs mt-3">Umowy, raty, podatki i saldo konta z wyprzedzeniem</span>
     </div>
   );
 }

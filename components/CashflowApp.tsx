@@ -3,6 +3,7 @@
 
 import { LotekFigure } from './Lotek';
 import Narzedzia from './Narzedzia';
+import { buildDigest } from '@/lib/reminders';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
@@ -198,7 +199,7 @@ const REPORT_GROUPS = [
   ]],
   ['Wynik i podatki', [
     ['pnl', 'Rachunek wyników miesięczny'],
-    ['cash', 'Cash flow miesięczny'],
+    ['cash', 'Przepływy pieniężne w miesiącach'],
     ['tax', 'Raport podatkowy']
   ]]
 ];
@@ -341,7 +342,7 @@ function PrintView({ onClose, contracts, costs, settings, workspaceName, initial
   const Header = ({ title, sub }) => (
     <div className="flex items-start justify-between border-b-2 border-slate-800 pb-2 mb-3">
       <div>
-        <div className="text-[10px] font-bold tracking-[0.2em] text-slate-500">JACEK SZELA • BIZNES BEZ DRAMATÓW</div>
+        <div className="text-[10px] font-bold tracking-[0.2em] text-slate-500">BIZNES BEZ DRAMATÓW · FINANSE</div>
         <h1 className="text-lg font-bold text-slate-900">{title}</h1>
         <div className="text-xs text-slate-600">Firma: {workspaceName}{sub !== false ? ` • ${filtersText}` : ''}</div>
       </div>
@@ -522,7 +523,7 @@ function PrintView({ onClose, contracts, costs, settings, workspaceName, initial
       });
       const t = (i) => sum(rows, (r) => r[i]);
       return {
-        title: 'Cash flow miesięczny (brutto, z podatkami)', file: 'cash_flow',
+        title: 'Przepływy pieniężne w miesiącach (brutto, z podatkami)', file: 'przeplywy_pieniezne',
         note: whole && cash.from ? `Stan konta liczony od bilansu otwarcia ${formatFullDate(cash.from)} (${formatPLN(cash.openingCash)}).` : 'Saldo narastające od początku zestawienia (bez bilansu otwarcia lub przy filtrach).',
         columns: [{ label: 'Miesiąc' }, { label: 'Wpływy brutto', num: true }, { label: 'Wydatki brutto', num: true }, { label: 'VAT', num: true }, { label: 'PIT/CIT', num: true }, { label: 'Saldo miesiąca', num: true }, { label: whole && cash.from ? 'Stan konta na koniec' : 'Saldo narastające', num: true }],
         rows,
@@ -813,11 +814,11 @@ function BrandLogo() {
       </div>
 
       <div className="flex flex-col">
-        <span className="text-white font-bold tracking-[0.22em] text-sm sm:text-base leading-tight">
-          JACEK SZELA
+        <span className="text-white font-bold tracking-[0.16em] text-[13px] sm:text-base leading-tight uppercase">
+          Biznes bez dramatów
         </span>
-        <span className="text-[#DC2626] font-extrabold tracking-[0.18em] text-[10px] sm:text-[11px] uppercase mt-0.5">
-          BIZNES BEZ DRAMATÓW
+        <span className="text-[#DC2626] font-extrabold tracking-[0.3em] text-[10px] sm:text-[11px] uppercase mt-0.5">
+          Finanse
         </span>
       </div>
     </div>
@@ -2004,7 +2005,7 @@ function SettingsModal({ isOpen, onClose, settings, onSaveSettings }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 ['date', 'Data bilansu otwarcia', 'date', ''],
-                ['cash', 'Stan konta (i kasy) w tym dniu, zł', 'number', 'Saldo, od którego startuje cash flow'],
+                ['cash', 'Stan konta (i kasy) w tym dniu, zł', 'number', 'Saldo, od którego liczymy przepływy pieniężne'],
                 ['vatCarry', 'Nadwyżka VAT do przeniesienia, zł', 'number', 'Z ostatniej deklaracji (pozycja „do przeniesienia”)'],
                 ['vatDue', 'VAT za poprzedni okres jeszcze do zapłaty, zł', 'number', 'Zapłacisz do 25. dnia miesiąca bilansu'],
                 ['ytdRevenue', 'Przychód netto od 1 stycznia do dnia bilansu, zł', 'number', 'Do zaliczek narastająco'],
@@ -2384,9 +2385,9 @@ function TimelineGanttView({
         w.openingHere ? `Stan konta z bilansu otwarcia (${formatFullDate(from)}); liczą się ruchy od tej daty` : 'Saldo narastające do poprzedniego tygodnia',
         formatPLN(w.prevBalance)
       ]);
-      totals.push([from ? '= Stan konta (od bilansu otwarcia)' : '= Skumulowany cash flow (od początku osi czasu)', formatPLN(w.cumulativeBalance), true]);
+      totals.push([from ? '= Stan konta (od bilansu otwarcia)' : '= Saldo narastająco (od początku osi czasu)', formatPLN(w.cumulativeBalance), true]);
     }
-    return { ...base, title: mode === 'cum' ? 'Skumulowany cash flow' : 'Saldo tygodnia', inflows: w.inflowItems, outflows: w.outItems, taxes: w.taxItems, totals };
+    return { ...base, title: mode === 'cum' ? 'Saldo narastająco' : 'Saldo tygodnia', inflows: w.inflowItems, outflows: w.outItems, taxes: w.taxItems, totals };
   };
   const footBtn = 'w-full cursor-pointer hover:underline';
 
@@ -2876,7 +2877,7 @@ function TimelineGanttView({
                 colSpan={2}
                 className="sticky left-0 z-10 bg-[#1E293B] px-4 py-2.5 font-bold tracking-wide border-r border-slate-700"
               >
-                SKUMULOWANY CASH FLOW
+                SALDO NARASTAJĄCO
               </td>
               {weeklySummary.map((w) => (
                 <td
@@ -3358,13 +3359,13 @@ function AnalyticsView({ contracts, costs = [], settings }) {
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-      {/* LEWY WYKRES: MIESIĘCZNE PRZEPŁYWY PIENIĘŻNE + SKUMULOWANY CASH FLOW */}
+      {/* LEWY WYKRES: MIESIĘCZNE PRZEPŁYWY PIENIĘŻNE + SALDO NARASTAJĄCO */}
       <div className="xl:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between">
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Miesięczny plan przepływów pieniężnych (Cash Flow)
+                Miesięczny plan przepływów pieniężnych
               </h3>
               <p className="text-xs text-slate-500">
                 Zestawienie wpływów brutto, wypłat dla podwykonawców, podatków oraz salda
@@ -3561,7 +3562,7 @@ function AnalyticsView({ contracts, costs = [], settings }) {
       <div className="xl:col-span-5 bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs flex flex-col justify-between space-y-5">
         <div>
           <h3 className="text-base font-bold text-slate-900">
-            Rentowność według produktów marki
+            Rentowność według usług
           </h3>
           <p className="text-xs text-slate-500 mb-4">
             Porównanie przychodu netto, kosztów (podwykonawcy, koszty projektu i koszty firmy przypisane do produktu), podatków oraz czystego zysku
@@ -3952,7 +3953,7 @@ const LOTEK_TIPS = [
   'Klient zapłacił? Kliknij mnie — odhaczymy ratę w 5 sekund.',
   'VAT płacimy do 25., zaliczkę PIT/CIT do 20. Przypomnę wcześniej.',
   'Raport dla wszystkich klientów naraz? Przycisk „Raporty” u góry.',
-  'Mała przerwa? Cash flow poczeka, kawa nie.',
+  'Mała przerwa? Przepływy poczekają, kawa nie.',
   'Każdy koszt z fakturą to mniejszy podatek. Wrzucaj je od razu.',
   'Spokojnie, krok po kroku. Ja tu jestem.',
   'ZUS raz w miesiącu: dwie kwoty i gotowe.'
@@ -4010,7 +4011,13 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
     const hour = new Date().getHours();
     const hi = hour < 5 || hour >= 18 ? 'Dobry wieczór' : hour < 12 ? 'Dzień dobry' : 'Cześć';
     const who = (userEmail || '').split('@')[0];
-    say(`${hi}${who ? `, ${who}` : ''}! Jestem Lotek. Przelecimy razem przez liczby?`, null, 'happy');
+    // Powitanie tylko raz dziennie, żeby dymek nie zasłaniał danych przy każdym wejściu
+    let greeted = false;
+    try {
+      greeted = localStorage.getItem('bbd-lotek-greet') === today;
+      localStorage.setItem('bbd-lotek-greet', today);
+    } catch {}
+    if (!greeted) say(`${hi}${who ? `, ${who}` : ''}! Jestem Lotek. Przelecimy razem przez liczby?`, null, 'happy');
     const t = setTimeout(() => {
       setAction('');
       if (facts.overdue > 0) {
@@ -4020,7 +4027,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
       } else {
         setMood('calm');
       }
-    }, 6000);
+    }, greeted ? 1500 : 6000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hidden]);
@@ -4087,11 +4094,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
       else if (r < 0.6) setAction('legs');
       else if (r < 0.75) setAction('look');
       else setAction('');
-      if (Math.random() < 0.18 && mood !== 'worried') {
-        const next = (tipIdx + 1) % LOTEK_TIPS.length;
-        setTipIdx(next);
-        say(LOTEK_TIPS[next], null, Math.random() < 0.5 ? 'calm' : 'happy');
-      }
+      // Porady pokazujemy tylko po kliknięciu Lotka (menu), żeby nie zasłaniały danych
     }, 7000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4099,8 +4102,8 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
 
   // Dymek znika sam po chwili (chyba że ma przycisk)
   useEffect(() => {
-    if (!bubble || bubble.cta) return;
-    const t = setTimeout(() => setBubble(null), Math.max(6000, bubble.text.length * 90));
+    if (!bubble) return;
+    const t = setTimeout(() => setBubble(null), bubble.cta ? 15000 : Math.max(5000, bubble.text.length * 70));
     return () => clearTimeout(t);
   }, [bubble]);
 
@@ -4207,7 +4210,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
       <button
         type="button"
         onClick={() => hide(false)}
-        className="no-print fixed bottom-4 left-4 z-40 w-11 h-11 rounded-full bg-white border border-slate-300 shadow-lg hover:scale-105 transition cursor-pointer p-1"
+        className="no-print fixed bottom-4 right-4 z-40 w-11 h-11 rounded-full bg-white border border-slate-300 shadow-lg hover:scale-105 transition cursor-pointer p-1"
         title="Przywołaj Lotka"
         aria-label="Przywołaj pomocnika Lotka"
       >
@@ -4217,10 +4220,10 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
   }
 
   // Po prawej połowie ekranu dymek pojawia się z lewej strony Lotka
-  const flip = pos && typeof window !== 'undefined' && pos.x > window.innerWidth / 2;
+  const flip = !pos || (typeof window !== 'undefined' && pos.x > window.innerWidth / 2);
   // W górnej połowie ekranu dymek otwiera się w dół, w dolnej w górę
   const openDown = pos && typeof window !== 'undefined' && pos.y < window.innerHeight / 2;
-  const placement = pos ? '' : 'bottom-3 left-3';
+  const placement = pos ? '' : 'bottom-3 right-3';
 
   return (
     <div
@@ -4259,7 +4262,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
           setAction('wave');
         }}
         onAnimationEnd={() => setAction((a) => (a === 'yawn' || a === 'scratch' || a === 'wave' ? '' : a))}
-        className={`pointer-events-auto w-20 h-20 sm:w-36 sm:h-36 drop-shadow-lg select-none ${dragging ? 'cursor-grabbing scale-105 -rotate-6 motion-reduce:rotate-0 motion-reduce:scale-100' : 'cursor-grab'} transition-transform ${dragging ? '' : effect} ${mood === 'worried' && !dragging ? 'bbd-shake' : ''}`}
+        className={`pointer-events-auto w-16 h-16 sm:w-24 sm:h-24 drop-shadow-lg select-none ${dragging ? 'cursor-grabbing scale-105 -rotate-6 motion-reduce:rotate-0 motion-reduce:scale-100' : 'cursor-grab'} transition-transform ${dragging ? '' : effect} ${mood === 'worried' && !dragging ? 'bbd-shake' : ''}`}
         title="Lotek — kliknij, żeby coś szybko wpisać; przeciągnij, żeby przenieść"
         aria-label="Pomocnik Lotek (kliknij albo przeciągnij)"
       >
@@ -4268,7 +4271,7 @@ function LotekHelper({ contracts, costs, settings, userEmail, toast, onOpenAssis
 
       {(bubble || menu) && !dragging && (
         <div
-          className={`pointer-events-auto bbd-pop ${openDown ? 'mt-6' : 'mb-16'} max-w-[260px] max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl ${openDown ? (flip ? 'rounded-tr-sm' : 'rounded-tl-sm') : flip ? 'rounded-br-sm' : 'rounded-bl-sm'} shadow-xl px-3.5 py-2.5 text-xs text-slate-800`}
+          className={`pointer-events-auto bbd-pop ${openDown ? 'mt-4' : 'mb-10'} max-w-[260px] max-h-[70vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl ${openDown ? (flip ? 'rounded-tr-sm' : 'rounded-tl-sm') : flip ? 'rounded-br-sm' : 'rounded-bl-sm'} shadow-xl px-3.5 py-2.5 text-xs text-slate-800`}
         >
           {bubble && !menu && (
             <>
@@ -4421,7 +4424,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
     setPaySel({});
     finish(`Zapisano wpłaty: ${formatPLN(total)}`, [
       `${keys.length} ${keys.length === 1 ? 'rata oznaczona' : 'raty oznaczone'} jako opłacone`,
-      'Zaktualizowano: lista umów, karty klientów, cash flow, należności'
+      'Zaktualizowano: lista umów, karty klientów, przepływy pieniężne, należności'
     ]);
   };
 
@@ -4480,10 +4483,10 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
       const ctr = contracts.find((c) => c.id === kc.contractId);
       if (!ctr) return;
       onSaveContract({ ...ctr, costs: [...(ctr.costs || []), { id: uid('k'), name: kc.name.trim(), net: kcNet, vatRate: Number(kc.vat) || 0, dueDate: kc.date, paid: kc.paid }] });
-      finish(`Dodano koszt do umowy: ${ctr.clientName}`, [`${kc.name.trim()}: netto ${formatPLN(kcNet)}, VAT ${formatPLN(kcVat)}`, 'Zaktualizowano: wynik umowy, VAT naliczony, PIT/CIT, cash flow']);
+      finish(`Dodano koszt do umowy: ${ctr.clientName}`, [`${kc.name.trim()}: netto ${formatPLN(kcNet)}, VAT ${formatPLN(kcVat)}`, 'Zaktualizowano: wynik umowy, VAT naliczony, PIT/CIT, przepływy pieniężne']);
     } else {
       onSaveCost({ id: uid('cost'), name: kc.name.trim(), category: kc.category, date: kc.date, netAmount: kcNet, vatRate: Number(kc.vat) || 0, paid: kc.paid, serviceName: kc.product, notes: '' });
-      finish(`Dodano koszt firmy: ${kc.name.trim()}`, [`Netto ${formatPLN(kcNet)}, VAT ${formatPLN(kcVat)}, brutto ${formatPLN(kcNet + kcVat)}`, 'Zaktualizowano: koszty firmy, VAT naliczony, PIT/CIT, cash flow']);
+      finish(`Dodano koszt firmy: ${kc.name.trim()}`, [`Netto ${formatPLN(kcNet)}, VAT ${formatPLN(kcVat)}, brutto ${formatPLN(kcNet + kcVat)}`, 'Zaktualizowano: koszty firmy, VAT naliczony, PIT/CIT, przepływy pieniężne']);
     }
     setKc((p) => ({ ...p, name: '', amount: '' }));
   };
@@ -4495,7 +4498,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
     if (!ids.length) return;
     onSaveContracts(contracts.filter((c) => ids.includes(c.id)).map((c) => ({ ...c, subStatus: 'Zapłacono' })));
     setSubSel({});
-    finish(`Zapisano wypłaty podwykonawcom: ${ids.length}`, ['Zaktualizowano: lista umów, zobowiązania, cash flow']);
+    finish(`Zapisano wypłaty podwykonawcom: ${ids.length}`, ['Zaktualizowano: lista umów, zobowiązania, przepływy pieniężne']);
   };
 
   // ---------- 5. ZUS ----------
@@ -4513,7 +4516,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
     if (!s && !h) return;
     if (s) onSaveCost({ id: uid('cost'), name: `ZUS społeczny za ${prevMonth}`, category: ZUS_SOCIAL, date: zus.date, netAmount: s, vatRate: 0, paid: zus.paid, serviceName: '', notes: '' });
     if (h) onSaveCost({ id: uid('cost'), name: `Składka zdrowotna za ${prevMonth}`, category: ZUS_HEALTH, date: zus.date, netAmount: h, vatRate: 0, paid: zus.paid, serviceName: '', notes: '' });
-    finish(`Zapisano ZUS za ${prevMonth}`, [s ? `ZUS społeczny: ${formatPLN(s)}` : '', h ? `Składka zdrowotna: ${formatPLN(h)}` : '', 'Zaktualizowano: koszty firmy, zaliczka PIT/CIT, cash flow'].filter(Boolean));
+    finish(`Zapisano ZUS za ${prevMonth}`, [s ? `ZUS społeczny: ${formatPLN(s)}` : '', h ? `Składka zdrowotna: ${formatPLN(h)}` : '', 'Zaktualizowano: koszty firmy, zaliczka PIT/CIT, przepływy pieniężne'].filter(Boolean));
   };
 
   // ---------- UI ----------
@@ -4539,7 +4542,7 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
       : taxSoon
       ? { mood: 'thinking', line: `Do ${formatShortDate(taxSoon.date)} ${taxSoon.kind}: ${formatPLN(taxSoon.amount)}. Reszta pod kontrolą. Co wpisujemy?` }
       : { mood: 'happy', line: 'Wszystko pod kontrolą. Wybierz, co wpisujemy, a ja rozniosę to po tabelach.' },
-    pay: { mood: 'happy', line: 'Zaznacz raty, które wpłynęły. Należności i cash flow przeliczę sam.' },
+    pay: { mood: 'happy', line: 'Zaznacz raty, które wpłynęły. Należności i przepływy pieniężne przeliczę sam.' },
     contract: { mood: 'thinking', line: 'Wpisz klienta i kwotę netto. Raty, VAT i PIT/CIT rozłożę sam.' },
     cost: { mood: 'thinking', line: 'Kwota brutto z faktury wystarczy. VAT do odliczenia wyliczę.' },
     sub: { mood: 'calm', line: 'Zaznacz, komu już zapłaciłeś. Zobowiązania same się zmniejszą.' },
@@ -4841,6 +4844,91 @@ function DailyAssistant({ contracts, costs, settings, userEmail, onClose, onSave
   );
 }
 
+// ----------------------------------------------------------------------------
+// „Na dziś”: co wpływa, co płacimy i co jest po terminie w najbliższych 7 dniach
+// ----------------------------------------------------------------------------
+function TodayView({ contracts, costs, settings, today, onToggleInstallmentPaid, onOpenAssistant, onOpenDemand }) {
+  const week = addDays(today, 7);
+  const data = useMemo(() => {
+    const incoming = [];
+    const overdue = [];
+    contracts.forEach((c) =>
+      (c.installments || []).forEach((i) => {
+        if (i.paid || !i.dueDate) return;
+        const row = { c, i };
+        if (i.dueDate < today) overdue.push(row);
+        else if (i.dueDate <= week) incoming.push(row);
+      })
+    );
+    const byDate = (a, b) => a.i.dueDate.localeCompare(b.i.dueDate);
+    const pay = buildDigest({ settings, contracts, costs, today, reminders: { daysBefore: 7, taxes: true, costs: true, overdue: false, negative: false } });
+    return { incoming: incoming.sort(byDate), overdue: overdue.sort(byDate), pay: pay.flatMap((s) => s.items).sort((a, b) => a.date.localeCompare(b.date)) };
+  }, [contracts, costs, settings, today]);
+
+  const when = (d) => (d === today ? 'dziś' : d === addDays(today, 1) ? 'jutro' : formatShortDate(d));
+  const InstRow = ({ c, i, late }) => (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <div className="flex-1 min-w-0">
+        <div className="text-sm font-semibold text-slate-900 truncate">{c.clientName}</div>
+        <div className={`text-[11px] ${late ? 'text-rose-700' : 'text-slate-500'}`}>
+          {i.label || 'rata'} • {late ? `${Math.round((parseDate(today) - parseDate(i.dueDate)) / 86400000)} dni po terminie` : when(i.dueDate)}
+        </div>
+      </div>
+      <div className="text-right shrink-0">
+        <div className="text-sm font-bold text-slate-900">{formatPLN(i.amount)}</div>
+        <button type="button" onClick={() => onToggleInstallmentPaid(c.id, i.id)} className="mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold border border-emerald-300 bg-emerald-50 text-emerald-800 cursor-pointer">
+          Wpłynęło
+        </button>
+      </div>
+    </div>
+  );
+  const Box = ({ title, sum, tone, children, empty, action }) => (
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      <div className={`px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 ${tone}`}>
+        <div className="text-sm font-bold">{title}</div>
+        <div className="flex items-center gap-2">
+          {action}
+          {sum !== null && <div className="text-sm font-extrabold">{formatPLN(sum)}</div>}
+        </div>
+      </div>
+      <div className="divide-y divide-slate-100">{children}</div>
+      {empty}
+    </div>
+  );
+  const sum = (rows) => rows.reduce((t, r) => t + (Number(r.i.amount) || 0), 0);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+      <Box title="Wpływy w 7 dni" sum={sum(data.incoming)} tone="text-emerald-800" empty={!data.incoming.length && <div className="px-4 py-6 text-sm text-slate-500">Brak rat w tym tygodniu.</div>}>
+        {data.incoming.map((r) => <InstRow key={r.c.id + r.i.id} {...r} />)}
+      </Box>
+      <Box title="Do zapłaty w 7 dni" sum={data.pay.reduce((t, x) => t + (Number(x.amount) || 0), 0)} tone="text-purple-800" empty={!data.pay.length && <div className="px-4 py-6 text-sm text-slate-500">Nic do zapłaty w tym tygodniu.</div>}>
+        {data.pay.map((x, k) => (
+          <div key={k} className="flex items-center gap-3 px-4 py-3">
+            <div className="flex-1 min-w-0">
+              <div className="text-sm font-semibold text-slate-900">{x.text}</div>
+              <div className="text-[11px] text-slate-500">{when(x.date)}</div>
+            </div>
+            <div className="text-sm font-bold text-slate-900 shrink-0">{x.amount == null ? 'kwota do wpisania' : formatPLN(x.amount)}</div>
+          </div>
+        ))}
+      </Box>
+      <Box
+        title="Po terminie"
+        sum={sum(data.overdue)}
+        tone="text-rose-800"
+        action={data.overdue.length > 0 && <button type="button" onClick={onOpenDemand} className="text-[11px] font-bold underline cursor-pointer">Wezwanie</button>}
+        empty={!data.overdue.length && <div className="px-4 py-6 text-sm text-emerald-700">Wszyscy klienci płacą w terminie.</div>}
+      >
+        {data.overdue.map((r) => <InstRow key={r.c.id + r.i.id} {...r} late />)}
+      </Box>
+      <button type="button" onClick={onOpenAssistant} className="lg:col-span-3 px-4 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-900 text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer">
+        <Sparkles className="w-4 h-4" /> Wpisz wpłatę, koszt albo ZUS z asystentem
+      </button>
+    </div>
+  );
+}
+
 export default function App({ contracts, costs, settings, store, workspaceName, workspaceId, userEmail, onOpenTeam, onLogout, onOpenAdmin, demo = false }) {
   const setContracts = (updater) => {
     const next = typeof updater === 'function' ? updater(contracts) : updater;
@@ -4854,7 +4942,30 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
   const setSettings = (next) => store.saveSettings(next);
 
   // Nawigacja i filtry
-  const [activeTab, setActiveTab] = useState('timeline'); // 'timeline' | 'contracts' | 'analytics'
+  // Na telefonie startujemy od listy „Na dziś”, na komputerze od harmonogramu
+  const [activeTab, setActiveTab] = useState(() => (typeof window !== 'undefined' && window.innerWidth < 768 ? 'today' : 'timeline'));
+  // Kwoty w kartach: netto albo brutto (zapamiętane w przeglądarce)
+  const [amountMode, setAmountModeState] = useState(() => {
+    try {
+      return localStorage.getItem('bbd-amount-mode') === 'brutto' ? 'brutto' : 'netto';
+    } catch {
+      return 'netto';
+    }
+  });
+  const setAmountMode = (m) => {
+    setAmountModeState(m);
+    try {
+      localStorage.setItem('bbd-amount-mode', m);
+    } catch {}
+  };
+  const todayIso = toISODate(new Date());
+  // Główna obietnica: ile będzie na koncie za 30 i 90 dni i kiedy najmniej
+  const forecast = useMemo(() => {
+    const cash = buildCashEvents(contracts, costs, settings);
+    if (!cash.from) return null;
+    const f = balanceForecast(cash, todayIso, 90);
+    return { today: f.points[0].value, d30: f.points[30].value, d90: f.points[90].value, min: f.min, firstNegative: f.firstNegative };
+  }, [contracts, costs, settings, todayIso]);
   const [serviceFilter, setServiceFilter] = useState('Wszystkie');
   const [statusFilter, setStatusFilter] = useState('Wszystkie');
   const [searchQuery, setSearchQuery] = useState('');
@@ -4916,6 +5027,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
     let totalSubPaid = 0;
     let totalTaxes = 0;
     let totalNetProfit = 0;
+    let totalCostsGrossCtr = 0;
 
     filteredContracts.forEach((ctr) => {
       const c = calculateContractFinancials(ctr, settings);
@@ -4923,6 +5035,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       totalGross += c.grossValue;
       totalPaidGross += c.paidGross;
       totalSubCost += c.totalCostsNet;
+      totalCostsGrossCtr += c.subGross + c.costsGross;
       totalSubPaid += c.costsPaidNet;
       if (ctr.subStatus === 'Zapłacono') {
         totalSubPaid += c.effectiveSubCost;
@@ -4935,9 +5048,12 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
     const costsApplied =
       serviceFilter === 'Wszystkie' && statusFilter === 'Wszystkie' && !searchQuery.trim();
     let totalCostsNet = 0;
+    let totalCostsGrossFirm = 0;
     if (costsApplied) {
       costs.forEach((c) => {
-        totalCostsNet += calculateCostFinancials(c, settings).net;
+        const cf = calculateCostFinancials(c, settings);
+        totalCostsNet += cf.net;
+        totalCostsGrossFirm += cf.gross;
       });
     }
 
@@ -4962,7 +5078,9 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       avgMargin,
       totalCostsNet,
       costsApplied,
-      taxSchedule
+      taxSchedule,
+      totalCostsGrossCtr,
+      totalCostsGrossFirm
     };
   }, [filteredContracts, settings, costs, serviceFilter, statusFilter, searchQuery]);
 
@@ -5298,7 +5416,7 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       )}
 
       {toastMessage && (
-        <div className="fixed bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-50 bg-[#1E293B] text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
+        <div className="fixed bottom-5 left-3 right-3 sm:right-auto sm:left-5 z-50 bg-[#1E293B] text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold flex items-center gap-2.5 animate-fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -5307,111 +5425,135 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
       {/* ==================================================================== */}
       {/* GŁÓWNY OBSZAR ROBOCZY                                                */}
       {/* ==================================================================== */}
-      <main className="no-print max-w-[1480px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6 flex-1">
-        {/* PASEK KPI (5 KART FINANSOWYCH) */}
-        <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
-          {/* KPI 1: Przychód netto */}
-          <div className="col-span-2 lg:col-span-1 bg-white rounded-2xl p-3 sm:p-4 border border-slate-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-slate-500 text-xs font-semibold">
-              <span>Przychód netto (umowy)</span>
-              <TrendingUp className="w-4 h-4 text-slate-700" />
+      <main className="no-print max-w-[1480px] w-full mx-auto px-3 sm:px-6 pt-4 pb-24 sm:pt-6 sm:pb-28 space-y-4 sm:space-y-6 flex-1">
+        {/* PROGNOZA SALDA: najważniejsza informacja na start */}
+        {forecast ? (
+          <section className={`rounded-2xl border p-4 sm:p-5 shadow-2xs ${forecast.min.value < 0 ? 'bg-rose-50 border-rose-200' : 'bg-white border-emerald-200'}`}>
+            <div className="flex flex-col lg:flex-row lg:items-center gap-3 lg:gap-6">
+              <div className="lg:w-56 shrink-0">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Saldo konta: prognoza</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">wszystkie konta, z ratami, kosztami, VAT, PIT/CIT i ZUS</div>
+              </div>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4 flex-1">
+                {[['Dziś', forecast.today], ['Za 30 dni', forecast.d30], ['Za 90 dni', forecast.d90]].map(([t, v]) => (
+                  <div key={t}>
+                    <div className="text-[11px] font-semibold text-slate-500">{t}</div>
+                    <div className={`text-lg sm:text-2xl font-extrabold ${v < 0 ? 'text-rose-700' : 'text-slate-900'}`}>{formatPLN(v)}</div>
+                  </div>
+                ))}
+              </div>
+              <div className={`lg:w-80 shrink-0 rounded-xl px-3.5 py-2.5 text-xs ${forecast.min.value < 0 ? 'bg-rose-100 text-rose-900' : 'bg-emerald-50 text-emerald-900'}`}>
+                {forecast.firstNegative ? (
+                  <>
+                    <div className="font-bold flex items-center gap-1.5"><AlertCircle className="w-4 h-4" />Uwaga: od {formatFullDate(forecast.firstNegative.date)} zabraknie pieniędzy</div>
+                    <div className="mt-0.5">Najniżej {formatShortDate(forecast.min.date)}: <b>{formatPLN(forecast.min.value)}</b>.{' '}
+                      <button type="button" onClick={() => setToolsTab('scenariusze')} className="underline font-semibold cursor-pointer">Sprawdź, co zmienić</button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="font-bold flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4" />Przez 90 dni saldo powyżej zera</div>
+                    <div className="mt-0.5">Najniżej {formatShortDate(forecast.min.date)}: <b>{formatPLN(forecast.min.value)}</b></div>
+                  </>
+                )}
+              </div>
             </div>
-            <div className="text-lg sm:text-2xl font-extrabold text-slate-900 mt-2">
-              {formatPLN(kpi.totalNet)}
+          </section>
+        ) : (
+          <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-sm text-amber-900">
+              <b>Ile będzie na koncie za 30 i 90 dni?</b> Wpisz stan konta na wybrany dzień, a pokażemy prognozę salda i ostrzeżemy przed brakiem pieniędzy.
             </div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              Brutto z VAT ({settings.vatRate}%):{' '}
-              <strong className="text-slate-700">{formatPLN(kpi.totalGross)}</strong>
-            </div>
-          </div>
+            <button type="button" onClick={() => setToolsTab('konta')} className="shrink-0 px-4 py-2 rounded-xl bg-[#991B1B] hover:bg-[#B91C1C] text-white text-xs font-bold cursor-pointer">Wpisz stan konta</button>
+          </section>
+        )}
 
-          {/* KPI 2: Wpłacono / Pozostało */}
-          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-amber-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-amber-800 text-xs font-semibold">
-              <span>Wpłacono (brutto)</span>
-              <Wallet className="w-4 h-4 text-amber-600" />
-            </div>
-            <div className="text-lg sm:text-2xl font-extrabold text-amber-700 mt-2">
-              {formatPLN(kpi.totalPaidGross)}
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1">
-              Pozostało do zapłaty:{' '}
-              <strong className="text-amber-800">{formatPLN(kpi.remainingGross)}</strong>
-            </div>
+        {/* PASEK KPI: jedna logika kwot (netto albo brutto) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] text-slate-500">
+            {amountMode === 'netto' ? 'Kwoty netto (bez VAT). Podatki to kwoty do zapłaty.' : 'Kwoty brutto (z VAT), tak jak na fakturach i na koncie. Zysk zawsze netto.'}
           </div>
-
-          {/* KPI 3: Koszt podwykonawców */}
-          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-rose-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-rose-800 text-xs font-semibold">
-              <span>Koszty netto (projekty i firma)</span>
-              <Users className="w-4 h-4 text-rose-600" />
-            </div>
-            <div className="text-lg sm:text-2xl font-extrabold text-rose-700 mt-2">
-              {formatPLN(kpi.totalSubCost + kpi.totalCostsNet)}
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1">
-              Umowy (podwykonawcy i koszty projektów):{' '}
-              <strong className="text-slate-800">{formatPLN(kpi.totalSubCost)}</strong> • Koszty
-              firmy:{' '}
-              <strong className="text-rose-700">
-                {kpi.costsApplied ? formatPLN(kpi.totalCostsNet) : 'pominięte przy filtrze'}
-              </strong>
-            </div>
+          <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+            {['netto', 'brutto'].map((m) => (
+              <button key={m} type="button" onClick={() => setAmountMode(m)} className={`px-3 py-1 rounded-md cursor-pointer ${amountMode === m ? 'bg-[#1E293B] text-white' : 'text-slate-600'}`}>
+                {m}
+              </button>
+            ))}
           </div>
-
-          {/* KPI 4: Podatki (VAT + PIT/CIT) */}
-          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-purple-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-purple-800 text-xs font-semibold">
-              <span>Podatki (VAT + PIT/CIT)</span>
-              <Landmark className="w-4 h-4 text-purple-700" />
+        </div>
+        {(() => {
+          const g = amountMode === 'brutto';
+          const toNet = (v) => (v * 100) / (100 + (Number(settings.vatRate) || 0));
+          const revenue = g ? kpi.totalGross : kpi.totalNet;
+          const paid = g ? kpi.totalPaidGross : toNet(kpi.totalPaidGross);
+          const left = g ? kpi.remainingGross : toNet(kpi.remainingGross);
+          const costsCtr = g ? kpi.totalCostsGrossCtr : kpi.totalSubCost;
+          const costsFirm = g ? kpi.totalCostsGrossFirm : kpi.totalCostsNet;
+          const tag = g ? 'brutto' : 'netto';
+          const Card = ({ cls, head, icon: Icon, iconCls, value, valueCls, children, span }) => (
+            <div className={`${span || ''} bg-white rounded-2xl p-3 sm:p-4 border shadow-2xs ${cls}`}>
+              <div className="flex items-center justify-between text-xs font-semibold">
+                <span>{head}</span>
+                <Icon className={`w-4 h-4 ${iconCls}`} />
+              </div>
+              <div className={`text-lg sm:text-2xl font-extrabold mt-2 ${valueCls}`}>{value}</div>
+              <div className="text-[11px] text-slate-600 mt-1">{children}</div>
             </div>
-            <div className="text-lg sm:text-2xl font-extrabold text-purple-800 mt-2">
-              {formatPLN(kpi.totalTaxes)}
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1">
-              VAT {formatPLN(kpi.taxSchedule.totals.vatPayable)} • PIT/CIT{' '}
-              {formatPLN(kpi.taxSchedule.totals.pitAdvance)} ({kpi.taxSchedule.cfg.vatPeriod === 'quarter' ? 'VAT kwartalnie' : 'miesięcznie'})
-            </div>
-          </div>
-
-          {/* KPI 5: Zysk netto po podatkach */}
-          <div className="bg-white rounded-2xl p-3 sm:p-4 border border-emerald-200/90 shadow-2xs">
-            <div className="flex items-center justify-between text-emerald-800 text-xs font-semibold">
-              <span>Zysk netto po podatkach</span>
-              <ArrowUpRight className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div className="text-lg sm:text-2xl font-extrabold text-emerald-700 mt-2">
-              {formatPLN(kpi.totalNetProfit)}
-            </div>
-            <div className="text-[11px] text-slate-600 mt-1">
-              Rentowność netto:{' '}
-              <strong className="text-emerald-700">{kpi.avgMargin.toFixed(1)}%</strong> (
-              {filteredContracts.length} umów)
-            </div>
-          </div>
-        </section>
+          );
+          return (
+            <section className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-4">
+              <Card span="col-span-2 lg:col-span-1" cls="border-slate-200/90 text-slate-500" head={`Przychód z umów (${tag})`} icon={TrendingUp} iconCls="text-slate-700" value={formatPLN(revenue)} valueCls="text-slate-900">
+                {filteredContracts.length} umów • VAT {settings.vatRate}%
+              </Card>
+              <Card cls="border-amber-200/90 text-amber-800" head={`Wpłacono (${tag})`} icon={Wallet} iconCls="text-amber-600" value={formatPLN(paid)} valueCls="text-amber-700">
+                Jeszcze do wpłaty: <strong className="text-amber-800">{formatPLN(left)}</strong>
+              </Card>
+              <Card cls="border-rose-200/90 text-rose-800" head={`Koszty (${tag})`} icon={Users} iconCls="text-rose-600" value={formatPLN(costsCtr + (kpi.costsApplied ? costsFirm : 0))} valueCls="text-rose-700">
+                Umowy: <strong className="text-slate-800">{formatPLN(costsCtr)}</strong> • Firma:{' '}
+                <strong className="text-rose-700">{kpi.costsApplied ? formatPLN(costsFirm) : 'pominięte przy filtrze'}</strong>
+              </Card>
+              <Card cls="border-purple-200/90 text-purple-800" head="Podatki do zapłaty" icon={Landmark} iconCls="text-purple-700" value={formatPLN(kpi.totalTaxes)} valueCls="text-purple-800">
+                VAT {formatPLN(kpi.taxSchedule.totals.vatPayable)} • PIT/CIT {formatPLN(kpi.taxSchedule.totals.pitAdvance)} ({kpi.taxSchedule.cfg.vatPeriod === 'quarter' ? 'kwartalnie' : 'miesięcznie'})
+              </Card>
+              <Card cls="border-emerald-200/90 text-emerald-800" head="Zysk po podatkach (netto)" icon={ArrowUpRight} iconCls="text-emerald-600" value={formatPLN(kpi.totalNetProfit)} valueCls="text-emerald-700">
+                Rentowność: <strong className="text-emerald-700">{kpi.avgMargin.toFixed(1)}%</strong> przychodu netto
+              </Card>
+            </section>
+          );
+        })()}
 
         {/* PASEK ZAKŁADEK I FILTRÓW */}
         <section className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-slate-200/90 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           {/* Zakładki nawigacyjne */}
-          <div className="flex flex-nowrap xl:flex-wrap overflow-x-auto no-scrollbar items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab('today')}
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer ${
+                activeTab === 'today' ? 'bg-[#1E293B] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Clock className="w-4 h-4" />
+              <span>Na dziś</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setActiveTab('timeline')}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer ${
                 activeTab === 'timeline'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <GanttChartSquare className="w-4 h-4" />
-              <span className="sm:hidden">Harmonogram</span><span className="hidden sm:inline">Harmonogram i Oś Czasu (Gantt)</span>
+              <span className="sm:hidden">Oś czasu</span><span className="hidden sm:inline">Harmonogram i oś czasu</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('contracts')}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer ${
                 activeTab === 'contracts'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -5424,20 +5566,20 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
             <button
               type="button"
               onClick={() => setActiveTab('analytics')}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer ${
                 activeTab === 'analytics'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               <BarChart3 className="w-4 h-4" />
-              <span className="sm:hidden">Cash flow i podatki</span><span className="hidden sm:inline">Analiza Cash Flow i Podatki</span>
+              <span className="sm:hidden">Przepływy</span><span className="hidden sm:inline">Przepływy pieniężne i podatki</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('costs')}
-              className={`shrink-0 whitespace-nowrap px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center gap-2 transition cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 sm:gap-2 transition cursor-pointer ${
                 activeTab === 'costs'
                   ? 'bg-[#1E293B] text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -5494,6 +5636,18 @@ export default function App({ contracts, costs, settings, store, workspaceName, 
 
         {/* ZAWARTOŚĆ AKTYWNEJ ZAKŁADKI */}
         <section>
+          {activeTab === 'today' && (
+            <TodayView
+              contracts={contracts}
+              costs={costs}
+              settings={settings}
+              today={todayIso}
+              onToggleInstallmentPaid={handleToggleInstallmentPaid}
+              onOpenAssistant={() => setAssistantOpen(true)}
+              onOpenDemand={() => setToolsTab('wezwania')}
+            />
+          )}
+
           {activeTab === 'timeline' && (
             <TimelineGanttView
               contracts={filteredContracts}
